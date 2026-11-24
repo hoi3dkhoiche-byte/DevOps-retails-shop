@@ -24,9 +24,11 @@ Xây dựng quy trình phát triển và triển khai một hệ thống bán l�
 
 ## Kiến trúc tổng thể
 
-[![Kiến trúc tổng thể đồ án DevOps Retail Store trên AWS](assets/retail-devops-architecture.png)](assets/retail-devops-architecture.svg)
+[![Kiến trúc tổng thể đồ án DevOps Retail Store trên AWS](assets/retail-aws-architecture.png)](assets/retail-aws-architecture.svg)
 
-Nhấn vào sơ đồ để xem bản SVG có thể phóng to. Sơ đồ mô tả kiến trúc mục tiêu được khai báo trong code; trạng thái tài nguyên và hoạt động của ứng dụng cần được xác nhận sau khi triển khai trên AWS.
+Nhấn vào sơ đồ để xem bản SVG có thể phóng to. [Bản HTML độc lập](assets/retail-aws-architecture.html) có nút phóng to, xuất SVG/PNG và in/PDF; tải file về rồi mở bằng trình duyệt. Sơ đồ dùng icon theo công nghệ thực tế, ghi CIDR subnet, vCPU/RAM của máy và requests/limits của Pod theo profile `architecture`. IP máy/Pod được cấp động, không gán IP giả cho dịch vụ managed. Icon được nhúng trực tiếp nên không cần thư mục `icon/` khi mở sơ đồ.
+
+Sơ đồ mô tả kiến trúc mục tiêu được khai báo trong code; trạng thái tài nguyên và hoạt động của ứng dụng cần được xác nhận sau khi triển khai trên AWS. [Nguồn cấu hình và icon](assets/retail-aws-architecture.sources.json) đi kèm bản vẽ.
 
 **Luồng truy cập ứng dụng:** người dùng → ALB public → UI trong private subnet → các API backend. Response trả về người dùng qua ALB. Các kết nối mới từ Pod ra Internet sử dụng đường egress/NAT riêng.
 

@@ -1,0 +1,1880 @@
+{
+  "source_commit": "3835a35f8431a34b28b686d55fc5a8bea8b5f2b9",
+  "profile": "architecture",
+  "created": "2026-11-24",
+  "icons": {
+    "user": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/user.png",
+      "source": "icon/1830794.png",
+      "sha256": "5d2e10e6a315cbb4d5f1e483f3c936c4644dae937001fab0abe136d566328626"
+    },
+    "kubernetes": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/kubernetes.webp",
+      "source": "icon/Kubernetes_logo_without_workmark.svg.webp",
+      "sha256": "702ec811a4bf478782aeb0ac8b912b47be2bcfd8f972092f1f28ff61d093e259"
+    },
+    "argocd": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/argocd.png",
+      "source": "icon/images (4).png",
+      "sha256": "5882c886dd7a968da2fb3f2639905eb3587f036420b47aa11676b9f51b79a6a0"
+    },
+    "loki": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/loki.png",
+      "source": "icon/loki.png",
+      "sha256": "4696c930cad8cafd389466e4f4961606da21afada61d3bef9db20a6de1051941"
+    },
+    "velero": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/velero.webp",
+      "source": "icon/velero.webp",
+      "sha256": "dbc7e93e8febdb727aedb2e43001a6a8db204b8b95f13d776850ab0b28f5001d"
+    },
+    "laptop": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/laptop.webp",
+      "source": "icon/laptop-open-black-icon.webp",
+      "sha256": "eb36d4bccf793acfd418bcc4f3aae83cc6038bf042ef5bf1e3b2732f7e7e229d"
+    },
+    "pvc": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/pvc.png",
+      "source": "icon/images (10).png",
+      "sha256": "27f1ec64718e35dac11acf54327de255b9279fde6a8047d49866feaa662c13d4"
+    },
+    "terraform": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/terraform.svg",
+      "source": "https://api.iconify.design/logos/terraform-icon.svg",
+      "sha256": "09c2562f6ff860c56863aebc4a9e48c5e083e5c6dfbf40a3a5f4a066b9997560"
+    },
+    "docker": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/docker.svg",
+      "source": "https://api.iconify.design/logos/docker-icon.svg",
+      "sha256": "d90e0e6bb208ee674fa76ccc46aa7d24b0fc5b3535d32eb227975e68e694a1d5"
+    },
+    "helm": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/helm.svg",
+      "source": "https://api.iconify.design/logos/helm.svg",
+      "sha256": "41c21d4daf9e9c3dd649caeae38c64bbbf0e558f6493c5342120e1939d1730ea"
+    },
+    "ansible": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/ansible.svg",
+      "source": "https://api.iconify.design/logos/ansible.svg",
+      "sha256": "f5ca33d94a29929b74f737276c25e0342efc02d9d721c3239ce09e019f5ec286"
+    },
+    "actions": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/actions.svg",
+      "source": "https://api.iconify.design/logos/github-actions.svg",
+      "sha256": "8e3f23f6590d483e54fcf2b49e71cae7649f817fc61d6309edd135abc327f1de"
+    },
+    "github": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/github.svg",
+      "source": "https://api.iconify.design/logos/github-icon.svg",
+      "sha256": "db2a2493c8f4d0acba4f8f18e89e0b1b0b0f33aaf185de510e253b927c748c71"
+    },
+    "mysql": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/mysql.svg",
+      "source": "https://api.iconify.design/logos/mysql-icon.svg",
+      "sha256": "a376791cb7bf643d69dc7cb8c4c7e09fa81e781127fb7ea1188bbd77e54d93d4"
+    },
+    "redis": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/redis.svg",
+      "source": "https://api.iconify.design/logos/redis.svg",
+      "sha256": "6bbe2571c57b5627a9c3f6360ce87799c2ec90b9a78c4c18901c858a3b6b5824"
+    },
+    "rabbitmq": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/rabbitmq.svg",
+      "source": "https://api.iconify.design/logos/rabbitmq-icon.svg",
+      "sha256": "7f4bb231bec1a1f0032c0997d2e1c1821ccced4d7a9fa73680064f97ea9bb579"
+    },
+    "prometheus": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/prometheus.svg",
+      "source": "https://api.iconify.design/logos/prometheus.svg",
+      "sha256": "4df91f57177112583679599f1523baae10c2828b21735d6c9abb11b937b0fdf2"
+    },
+    "grafana": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/grafana.svg",
+      "source": "https://api.iconify.design/logos/grafana.svg",
+      "sha256": "aae3b453f365737732ad3eb659a5eea3ab6c899a84b30df015a678b0e90c654e"
+    },
+    "opensearch": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/opensearch.svg",
+      "source": "https://api.iconify.design/logos/opensearch-icon.svg",
+      "sha256": "a4aed3fae1fe758985efd8b412aa60c4b71e2e8bc8fe346562cdf2675e30f4da"
+    },
+    "go": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/go.svg",
+      "source": "https://api.iconify.design/logos/go.svg",
+      "sha256": "f1eea7c6698dbe32194490ed5c0386d6c67d2a6e3b0836bc37cdf53faaa4a3c3"
+    },
+    "spring": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/spring.svg",
+      "source": "https://api.iconify.design/logos/spring-icon.svg",
+      "sha256": "b9516118f1a7d24fbb4f4edfbd8cde621aff97073d4831a67a80f65f1cea6d4d"
+    },
+    "rollouts": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/rollouts.svg",
+      "source": "https://api.iconify.design/logos/argo-icon.svg",
+      "sha256": "ce164c33c592e2231dc1f1bbb6bd0ff448dca448aef27199b485a5b2708af253"
+    },
+    "alloy": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/alloy.svg",
+      "source": "https://raw.githubusercontent.com/grafana/alloy/main/docs/sources/assets/alloy_icon_orange.svg",
+      "sha256": "f40a55cf8f11476ec56062c78a1ec03214ddaddb797f77adbbaf2533244f876c"
+    },
+    "nestjs": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/nestjs.svg",
+      "source": "https://api.iconify.design/logos/nestjs.svg",
+      "sha256": "3acba02c1e1e8411227127a49ce062370136f2d35bc08ee2fc7ea468f83ded79"
+    },
+    "eks": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/eks.png",
+      "source": "https://raw.githubusercontent.com/mingrammer/diagrams/master/resources/aws/compute/elastic-kubernetes-service.png",
+      "sha256": "2e13d9bf26e01849cb41eafafc2a661eccfe3204af61b00be1b8119543fbbf07"
+    },
+    "ec2": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/ec2.png",
+      "source": "https://raw.githubusercontent.com/mingrammer/diagrams/master/resources/aws/compute/ec2.png",
+      "sha256": "b77c918ad4ed02d54fd28f547d81eafd88bb1d1bb0c08ad8e0bf048845998fc2"
+    },
+    "alb": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/alb.png",
+      "source": "https://raw.githubusercontent.com/mingrammer/diagrams/master/resources/aws/network/elb-application-load-balancer.png",
+      "sha256": "f3d8087cd510f3eccabbc3b954ffe4cdfbe5aabc539c177bb2a30ec522840aa1"
+    },
+    "nat": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/nat.png",
+      "source": "https://raw.githubusercontent.com/mingrammer/diagrams/master/resources/aws/network/nat-gateway.png",
+      "sha256": "bb2ce8082e007e931b923bb8973aa4169128a57a7f848f46a85c8c1713f26866"
+    },
+    "igw": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/igw.png",
+      "source": "https://raw.githubusercontent.com/mingrammer/diagrams/master/resources/aws/network/internet-gateway.png",
+      "sha256": "b2ff98e5979155a3a527dbb5bf0bb682fec8a0153c55f0fc2705590003244ba8"
+    },
+    "vpc": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/vpc.png",
+      "source": "https://raw.githubusercontent.com/mingrammer/diagrams/master/resources/aws/network/vpc.png",
+      "sha256": "d5d2e2b22024a46555bda27f642a22794aa370dd8e9a17b829e484bdee2401d4"
+    },
+    "cloudwatch": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/cloudwatch.png",
+      "source": "https://raw.githubusercontent.com/mingrammer/diagrams/master/resources/aws/management/cloudwatch.png",
+      "sha256": "f2bfe7bca7e17455a668364fbc67d61e2a1a2ef16aa639f960fc75409d5073d8"
+    },
+    "iam": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/iam.png",
+      "source": "https://raw.githubusercontent.com/mingrammer/diagrams/master/resources/aws/security/identity-and-access-management-iam.png",
+      "sha256": "f9b9f5fbe062a82a3a0eff49bba209561b11815c91d9806576ccc7a25e7a8bb7"
+    },
+    "s3": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/s3.png",
+      "source": "https://raw.githubusercontent.com/mingrammer/diagrams/master/resources/aws/storage/simple-storage-service-s3.png",
+      "sha256": "656fdea609bf68df6dd032d56e0beedbf47b26051fb5238aa4d85c9c52d33f62"
+    },
+    "secrets": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/secrets.png",
+      "source": "https://raw.githubusercontent.com/mingrammer/diagrams/master/resources/aws/security/secrets-manager.png",
+      "sha256": "e2d91696e0fc7619bfc114a3e6d102b247a1f345eb004627e9fd03ec48de211c"
+    },
+    "rds": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/rds.png",
+      "source": "https://raw.githubusercontent.com/mingrammer/diagrams/master/resources/aws/database/rds-mysql-instance.png",
+      "sha256": "ab29aa1eb500020f4148230c73930b6f7cb6145844e72e94b3d58fe02a6c852e"
+    },
+    "mq": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/mq.png",
+      "source": "https://raw.githubusercontent.com/mingrammer/diagrams/master/resources/aws/integration/mq.png",
+      "sha256": "c99de342346e236353e755974378c87cdf26dbe9c6aadbfa74bf16c027824da2"
+    },
+    "route53": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/route53.png",
+      "source": "https://raw.githubusercontent.com/mingrammer/diagrams/master/resources/aws/network/route-53.png",
+      "sha256": "d069c578cb7893a02b37023b2fea953d316f31fd6eeedca61f89cf5556947c8d"
+    },
+    "ebs": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/ebs.png",
+      "source": "https://raw.githubusercontent.com/mingrammer/diagrams/master/resources/aws/storage/elastic-block-store-ebs.png",
+      "sha256": "0684226eb6f53ebebc6b1dab63ca837d963e79f3e3486710e152847a9816a7fb"
+    },
+    "elasticache": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/elasticache.png",
+      "source": "https://raw.githubusercontent.com/mingrammer/diagrams/master/resources/aws/database/elasticache-for-redis.png",
+      "sha256": "082459c866cb1145300a894126866464767f4b45cc96f38d57703f644e91b7d7"
+    },
+    "acm": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/acm.png",
+      "source": "https://raw.githubusercontent.com/mingrammer/diagrams/master/resources/aws/security/certificate-manager.png",
+      "sha256": "4b45398a6a6b719edd2e9d08e5b17ac424ae99f5b38fe47df7cbbaae2e0ecdc8"
+    },
+    "trivy": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/trivy.svg",
+      "source": "https://api.iconify.design/simple-icons/trivy.svg?color=%231904da",
+      "sha256": "6204e3fbbf925d1f9e7371704ab8d9bf26409af1dee4fedef1bece0b28c93ee8"
+    },
+    "nx": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/nx.svg",
+      "source": "https://api.iconify.design/simple-icons/nx.svg?color=%23143055",
+      "sha256": "e7151a863eed1aed1f695d7ab9dd265002f2e5cfe11494e4c62615b2ee041a6c"
+    },
+    "eso": {
+      "path": ".archify/architecture-retail-aws-20261124-architecture/icons/eso.svg",
+      "source": "https://raw.githubusercontent.com/external-secrets/external-secrets/main/assets/eso-icon.svg",
+      "sha256": "c92f70696787c630085cb5e3509fc01ef03e319f080cc6781e05800e028b8dcd"
+    }
+  },
+  "references": [
+    [
+      "EC2 M6i / M7i",
+      "https://docs.aws.amazon.com/ec2/latest/instancetypes/gp.html"
+    ],
+    [
+      "RDS MySQL T4g",
+      "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.DBInstanceClass.Summary.html"
+    ],
+    [
+      "ElastiCache T4g",
+      "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/CacheNodes.SupportedTypes.html"
+    ],
+    [
+      "Amazon MQ M7g",
+      "https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/rmq-broker-instance-types.html"
+    ],
+    [
+      "AWS Graviton R8g",
+      "https://aws.amazon.com/ec2/instance-types/r8g/"
+    ],
+    [
+      "Source code",
+      "https://github.com/hoi3dkhoiche-byte/DevOps-retails-shop/tree/3835a35f8431a34b28b686d55fc5a8bea8b5f2b9"
+    ],
+    [
+      "GitOps",
+      "https://github.com/hoi3dkhoiche-byte/DevOps-retails-shop-gitops/tree/98bd7c3ccdd70969830745de7af367187195843f"
+    ]
+  ],
+  "resource_values": {
+    "services": {
+      "dev": {
+        "ui": {
+          "fullnameOverride": "ui",
+          "replicaCount": 1,
+          "resources": {
+            "requests": {
+              "cpu": "200m",
+              "memory": "512Mi"
+            },
+            "limits": {
+              "cpu": "1000m",
+              "memory": "1Gi"
+            }
+          },
+          "affinity": {
+            "nodeAffinity": {
+              "requiredDuringSchedulingIgnoredDuringExecution": {
+                "nodeSelectorTerms": [
+                  {
+                    "matchExpressions": [
+                      {
+                        "key": "workload",
+                        "operator": "In",
+                        "values": [
+                          "dev"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "tolerations": [
+            {
+              "key": "workload",
+              "operator": "Equal",
+              "value": "dev",
+              "effect": "NoSchedule"
+            }
+          ],
+          "envFromSecrets": [],
+          "secretRevision": "initial",
+          "service": {
+            "type": "ClusterIP",
+            "port": 8080
+          },
+          "rollout": {
+            "enabled": true,
+            "autoPromotionEnabled": true,
+            "previewReplicaCount": 1,
+            "scaleDownDelaySeconds": 120,
+            "revisionHistoryLimit": 3
+          },
+          "autoscaling": {
+            "enabled": true,
+            "minReplicas": 1,
+            "maxReplicas": 3,
+            "targetCPUUtilizationPercentage": 70
+          },
+          "app": {
+            "endpoints": {
+              "catalog": "http://catalog:8080",
+              "carts": "http://carts:8080",
+              "checkout": "http://checkout:8080",
+              "orders": "http://orders:8080"
+            },
+            "search": {
+              "enabled": true
+            },
+            "chat": {
+              "enabled": false
+            }
+          }
+        },
+        "catalog": {
+          "fullnameOverride": "catalog",
+          "replicaCount": 1,
+          "resources": {
+            "requests": {
+              "cpu": "100m",
+              "memory": "128Mi"
+            },
+            "limits": {
+              "cpu": "500m",
+              "memory": "256Mi"
+            }
+          },
+          "affinity": {
+            "nodeAffinity": {
+              "requiredDuringSchedulingIgnoredDuringExecution": {
+                "nodeSelectorTerms": [
+                  {
+                    "matchExpressions": [
+                      {
+                        "key": "workload",
+                        "operator": "In",
+                        "values": [
+                          "dev"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "tolerations": [
+            {
+              "key": "workload",
+              "operator": "Equal",
+              "value": "dev",
+              "effect": "NoSchedule"
+            }
+          ],
+          "envFromSecrets": [
+            "catalog-runtime",
+            "catalog-opensearch-runtime"
+          ],
+          "secretRevision": "initial",
+          "service": {
+            "type": "ClusterIP",
+            "port": 8080
+          },
+          "app": {
+            "persistence": {
+              "secret": {
+                "create": false
+              }
+            }
+          },
+          "extraVolumes": [
+            {
+              "name": "rds-ca",
+              "configMap": {
+                "name": "rds-ca"
+              }
+            }
+          ],
+          "extraVolumeMounts": [
+            {
+              "name": "rds-ca",
+              "mountPath": "/etc/retail/tls",
+              "readOnly": true
+            }
+          ]
+        },
+        "cart": {
+          "fullnameOverride": "carts",
+          "replicaCount": 1,
+          "resources": {
+            "requests": {
+              "cpu": "200m",
+              "memory": "512Mi"
+            },
+            "limits": {
+              "cpu": "1000m",
+              "memory": "1Gi"
+            }
+          },
+          "affinity": {
+            "nodeAffinity": {
+              "requiredDuringSchedulingIgnoredDuringExecution": {
+                "nodeSelectorTerms": [
+                  {
+                    "matchExpressions": [
+                      {
+                        "key": "workload",
+                        "operator": "In",
+                        "values": [
+                          "dev"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "tolerations": [
+            {
+              "key": "workload",
+              "operator": "Equal",
+              "value": "dev",
+              "effect": "NoSchedule"
+            }
+          ],
+          "envFromSecrets": [
+            "cart-runtime"
+          ],
+          "secretRevision": "initial",
+          "service": {
+            "type": "ClusterIP",
+            "port": 8080
+          },
+          "extraVolumes": [
+            {
+              "name": "rds-ca",
+              "configMap": {
+                "name": "rds-ca"
+              }
+            }
+          ],
+          "extraVolumeMounts": [
+            {
+              "name": "rds-ca",
+              "mountPath": "/etc/retail/tls",
+              "readOnly": true
+            }
+          ]
+        },
+        "checkout": {
+          "fullnameOverride": "checkout",
+          "replicaCount": 1,
+          "resources": {
+            "requests": {
+              "cpu": "100m",
+              "memory": "128Mi"
+            },
+            "limits": {
+              "cpu": "500m",
+              "memory": "256Mi"
+            }
+          },
+          "affinity": {
+            "nodeAffinity": {
+              "requiredDuringSchedulingIgnoredDuringExecution": {
+                "nodeSelectorTerms": [
+                  {
+                    "matchExpressions": [
+                      {
+                        "key": "workload",
+                        "operator": "In",
+                        "values": [
+                          "dev"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "tolerations": [
+            {
+              "key": "workload",
+              "operator": "Equal",
+              "value": "dev",
+              "effect": "NoSchedule"
+            }
+          ],
+          "envFromSecrets": [
+            "checkout-runtime"
+          ],
+          "secretRevision": "initial",
+          "service": {
+            "type": "ClusterIP",
+            "port": 8080
+          }
+        },
+        "orders": {
+          "fullnameOverride": "orders",
+          "replicaCount": 1,
+          "resources": {
+            "requests": {
+              "cpu": "200m",
+              "memory": "512Mi"
+            },
+            "limits": {
+              "cpu": "1000m",
+              "memory": "1Gi"
+            }
+          },
+          "affinity": {
+            "nodeAffinity": {
+              "requiredDuringSchedulingIgnoredDuringExecution": {
+                "nodeSelectorTerms": [
+                  {
+                    "matchExpressions": [
+                      {
+                        "key": "workload",
+                        "operator": "In",
+                        "values": [
+                          "dev"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "tolerations": [
+            {
+              "key": "workload",
+              "operator": "Equal",
+              "value": "dev",
+              "effect": "NoSchedule"
+            }
+          ],
+          "envFromSecrets": [
+            "orders-runtime",
+            "orders-rabbitmq-runtime"
+          ],
+          "secretRevision": "initial",
+          "service": {
+            "type": "ClusterIP",
+            "port": 8080
+          },
+          "app": {
+            "persistence": {
+              "secret": {
+                "create": false
+              }
+            },
+            "messaging": {
+              "rabbitmq": {
+                "secret": {
+                  "create": false
+                }
+              }
+            }
+          },
+          "extraVolumes": [
+            {
+              "name": "rds-ca",
+              "configMap": {
+                "name": "rds-ca"
+              }
+            }
+          ],
+          "extraVolumeMounts": [
+            {
+              "name": "rds-ca",
+              "mountPath": "/etc/retail/tls",
+              "readOnly": true
+            }
+          ]
+        }
+      },
+      "prod": {
+        "ui": {
+          "fullnameOverride": "ui",
+          "replicaCount": 1,
+          "resources": {
+            "requests": {
+              "cpu": "250m",
+              "memory": "512Mi"
+            },
+            "limits": {
+              "cpu": "1000m",
+              "memory": "1Gi"
+            }
+          },
+          "affinity": {
+            "nodeAffinity": {
+              "requiredDuringSchedulingIgnoredDuringExecution": {
+                "nodeSelectorTerms": [
+                  {
+                    "matchExpressions": [
+                      {
+                        "key": "workload",
+                        "operator": "In",
+                        "values": [
+                          "prod"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "tolerations": [
+            {
+              "key": "workload",
+              "operator": "Equal",
+              "value": "prod",
+              "effect": "NoSchedule"
+            }
+          ],
+          "envFromSecrets": [],
+          "secretRevision": "initial",
+          "service": {
+            "type": "ClusterIP",
+            "port": 8080
+          },
+          "rollout": {
+            "enabled": true,
+            "autoPromotionEnabled": false,
+            "previewReplicaCount": 1,
+            "scaleDownDelaySeconds": 120,
+            "revisionHistoryLimit": 3
+          },
+          "autoscaling": {
+            "enabled": true,
+            "minReplicas": 1,
+            "maxReplicas": 7,
+            "targetCPUUtilizationPercentage": 70
+          },
+          "app": {
+            "endpoints": {
+              "catalog": "http://catalog:8080",
+              "carts": "http://carts:8080",
+              "checkout": "http://checkout:8080",
+              "orders": "http://orders:8080"
+            },
+            "search": {
+              "enabled": true
+            },
+            "chat": {
+              "enabled": false
+            }
+          }
+        },
+        "catalog": {
+          "fullnameOverride": "catalog",
+          "replicaCount": 1,
+          "resources": {
+            "requests": {
+              "cpu": "100m",
+              "memory": "128Mi"
+            },
+            "limits": {
+              "cpu": "500m",
+              "memory": "256Mi"
+            }
+          },
+          "affinity": {
+            "nodeAffinity": {
+              "requiredDuringSchedulingIgnoredDuringExecution": {
+                "nodeSelectorTerms": [
+                  {
+                    "matchExpressions": [
+                      {
+                        "key": "workload",
+                        "operator": "In",
+                        "values": [
+                          "prod"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "tolerations": [
+            {
+              "key": "workload",
+              "operator": "Equal",
+              "value": "prod",
+              "effect": "NoSchedule"
+            }
+          ],
+          "envFromSecrets": [
+            "catalog-runtime",
+            "catalog-opensearch-runtime"
+          ],
+          "secretRevision": "initial",
+          "service": {
+            "type": "ClusterIP",
+            "port": 8080
+          },
+          "app": {
+            "persistence": {
+              "secret": {
+                "create": false
+              }
+            }
+          },
+          "extraVolumes": [
+            {
+              "name": "rds-ca",
+              "configMap": {
+                "name": "rds-ca"
+              }
+            }
+          ],
+          "extraVolumeMounts": [
+            {
+              "name": "rds-ca",
+              "mountPath": "/etc/retail/tls",
+              "readOnly": true
+            }
+          ]
+        },
+        "cart": {
+          "fullnameOverride": "carts",
+          "replicaCount": 1,
+          "resources": {
+            "requests": {
+              "cpu": "250m",
+              "memory": "512Mi"
+            },
+            "limits": {
+              "cpu": "1000m",
+              "memory": "1Gi"
+            }
+          },
+          "affinity": {
+            "nodeAffinity": {
+              "requiredDuringSchedulingIgnoredDuringExecution": {
+                "nodeSelectorTerms": [
+                  {
+                    "matchExpressions": [
+                      {
+                        "key": "workload",
+                        "operator": "In",
+                        "values": [
+                          "prod"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "tolerations": [
+            {
+              "key": "workload",
+              "operator": "Equal",
+              "value": "prod",
+              "effect": "NoSchedule"
+            }
+          ],
+          "envFromSecrets": [
+            "cart-runtime"
+          ],
+          "secretRevision": "initial",
+          "service": {
+            "type": "ClusterIP",
+            "port": 8080
+          },
+          "extraVolumes": [
+            {
+              "name": "rds-ca",
+              "configMap": {
+                "name": "rds-ca"
+              }
+            }
+          ],
+          "extraVolumeMounts": [
+            {
+              "name": "rds-ca",
+              "mountPath": "/etc/retail/tls",
+              "readOnly": true
+            }
+          ]
+        },
+        "checkout": {
+          "fullnameOverride": "checkout",
+          "replicaCount": 1,
+          "resources": {
+            "requests": {
+              "cpu": "100m",
+              "memory": "256Mi"
+            },
+            "limits": {
+              "cpu": "500m",
+              "memory": "512Mi"
+            }
+          },
+          "affinity": {
+            "nodeAffinity": {
+              "requiredDuringSchedulingIgnoredDuringExecution": {
+                "nodeSelectorTerms": [
+                  {
+                    "matchExpressions": [
+                      {
+                        "key": "workload",
+                        "operator": "In",
+                        "values": [
+                          "prod"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "tolerations": [
+            {
+              "key": "workload",
+              "operator": "Equal",
+              "value": "prod",
+              "effect": "NoSchedule"
+            }
+          ],
+          "envFromSecrets": [
+            "checkout-runtime"
+          ],
+          "secretRevision": "initial",
+          "service": {
+            "type": "ClusterIP",
+            "port": 8080
+          }
+        },
+        "orders": {
+          "fullnameOverride": "orders",
+          "replicaCount": 1,
+          "resources": {
+            "requests": {
+              "cpu": "250m",
+              "memory": "768Mi"
+            },
+            "limits": {
+              "cpu": "1000m",
+              "memory": "1536Mi"
+            }
+          },
+          "affinity": {
+            "nodeAffinity": {
+              "requiredDuringSchedulingIgnoredDuringExecution": {
+                "nodeSelectorTerms": [
+                  {
+                    "matchExpressions": [
+                      {
+                        "key": "workload",
+                        "operator": "In",
+                        "values": [
+                          "prod"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "tolerations": [
+            {
+              "key": "workload",
+              "operator": "Equal",
+              "value": "prod",
+              "effect": "NoSchedule"
+            }
+          ],
+          "envFromSecrets": [
+            "orders-runtime",
+            "orders-rabbitmq-runtime"
+          ],
+          "secretRevision": "initial",
+          "service": {
+            "type": "ClusterIP",
+            "port": 8080
+          },
+          "app": {
+            "persistence": {
+              "secret": {
+                "create": false
+              }
+            },
+            "messaging": {
+              "rabbitmq": {
+                "secret": {
+                  "create": false
+                }
+              }
+            }
+          },
+          "extraVolumes": [
+            {
+              "name": "rds-ca",
+              "configMap": {
+                "name": "rds-ca"
+              }
+            }
+          ],
+          "extraVolumeMounts": [
+            {
+              "name": "rds-ca",
+              "mountPath": "/etc/retail/tls",
+              "readOnly": true
+            }
+          ]
+        }
+      }
+    },
+    "platform": {
+      "alloy": {
+        "controller": {
+          "type": "daemonset",
+          "tolerations": [
+            {
+              "operator": "Exists"
+            }
+          ]
+        },
+        "alloy": {
+          "configMap": {
+            "content": "discovery.kubernetes \"pods\" {\n  role = \"pod\"\n  selectors {\n    role = \"pod\"\n    field = \"spec.nodeName=\" + sys.env(\"NODE_NAME\")\n  }\n}\ndiscovery.relabel \"pods\" {\n  targets = discovery.kubernetes.pods.targets\n  rule {\n    source_labels = [\"__meta_kubernetes_namespace\"]\n    target_label = \"namespace\"\n  }\n  rule {\n    source_labels = [\"__meta_kubernetes_pod_name\"]\n    target_label = \"pod\"\n  }\n  rule {\n    source_labels = [\"__meta_kubernetes_pod_container_name\"]\n    target_label = \"container\"\n  }\n}\nloki.source.kubernetes \"pods\" {\n  targets = discovery.relabel.pods.output\n  forward_to = [loki.write.default.receiver]\n}\nloki.write \"default\" {\n  endpoint {\n    url = \"http://loki.monitoring.svc:3100/loki/api/v1/push\"\n  }\n}\n"
+          },
+          "extraEnv": [
+            {
+              "name": "NODE_NAME",
+              "valueFrom": {
+                "fieldRef": {
+                  "fieldPath": "spec.nodeName"
+                }
+              }
+            }
+          ],
+          "resources": {
+            "requests": {
+              "cpu": "50m",
+              "memory": "128Mi"
+            },
+            "limits": {
+              "cpu": "250m",
+              "memory": "256Mi"
+            }
+          }
+        },
+        "configReloader": {
+          "resources": {
+            "requests": {
+              "cpu": "10m",
+              "memory": "16Mi"
+            },
+            "limits": {
+              "cpu": "100m",
+              "memory": "32Mi"
+            }
+          }
+        }
+      },
+      "argo-cd": {
+        "global": {
+          "nodeSelector": {
+            "workload": "management"
+          },
+          "tolerations": [
+            {
+              "key": "workload",
+              "operator": "Equal",
+              "value": "management",
+              "effect": "NoSchedule"
+            }
+          ]
+        },
+        "controller": {
+          "replicas": 1,
+          "resources": {
+            "requests": {
+              "cpu": "50m",
+              "memory": "256Mi"
+            },
+            "limits": {
+              "cpu": "500m",
+              "memory": "1Gi"
+            }
+          }
+        },
+        "server": {
+          "replicas": 1,
+          "service": {
+            "type": "ClusterIP"
+          },
+          "resources": {
+            "requests": {
+              "cpu": "50m",
+              "memory": "128Mi"
+            },
+            "limits": {
+              "cpu": "500m",
+              "memory": "512Mi"
+            }
+          }
+        },
+        "redis-ha": {
+          "enabled": false
+        },
+        "configs": {
+          "cm": {
+            "resource.customizations.health.argoproj.io_Application": "hs = {status = \"Progressing\", message = \"Waiting for child Application to sync\"}\nif obj.status ~= nil and obj.status.sync ~= nil and obj.status.sync.status == \"Synced\" and obj.status.health ~= nil then\n  hs.status = obj.status.health.status\n  hs.message = obj.status.health.message\nend\nreturn hs\n",
+            "resource.customizations.health.external-secrets.io_ExternalSecret": "hs = {status = \"Progressing\", message = \"Waiting for Secrets Manager synchronization\"}\nif obj.status ~= nil and obj.status.conditions ~= nil then\n  for _, condition in ipairs(obj.status.conditions) do\n    if condition.type == \"Ready\" and condition.status == \"True\" then hs.status = \"Healthy\" end\n  end\nend\nreturn hs\n"
+          },
+          "params": {
+            "server.insecure": false
+          },
+          "secret": {
+            "createSecret": false
+          }
+        },
+        "redisSecretInit": {
+          "enabled": false
+        },
+        "redis": {
+          "existingSecret": "argocd-redis",
+          "resources": {
+            "requests": {
+              "cpu": "50m",
+              "memory": "64Mi"
+            },
+            "limits": {
+              "cpu": "500m",
+              "memory": "256Mi"
+            }
+          }
+        },
+        "repoServer": {
+          "resources": {
+            "requests": {
+              "cpu": "50m",
+              "memory": "128Mi"
+            },
+            "limits": {
+              "cpu": "500m",
+              "memory": "1Gi"
+            }
+          },
+          "copyutil": {
+            "resources": {
+              "requests": {
+                "cpu": "10m",
+                "memory": "32Mi"
+              },
+              "limits": {
+                "cpu": "100m",
+                "memory": "64Mi"
+              }
+            }
+          }
+        },
+        "dex": {
+          "enabled": true,
+          "resources": {
+            "requests": {
+              "cpu": "50m",
+              "memory": "64Mi"
+            },
+            "limits": {
+              "cpu": "500m",
+              "memory": "128Mi"
+            }
+          },
+          "initImage": {
+            "resources": {
+              "requests": {
+                "cpu": "10m",
+                "memory": "32Mi"
+              },
+              "limits": {
+                "cpu": "100m",
+                "memory": "64Mi"
+              }
+            }
+          }
+        },
+        "applicationSet": {
+          "replicas": 1,
+          "resources": {
+            "requests": {
+              "cpu": "50m",
+              "memory": "64Mi"
+            },
+            "limits": {
+              "cpu": "500m",
+              "memory": "256Mi"
+            }
+          }
+        },
+        "notifications": {
+          "enabled": true,
+          "resources": {
+            "requests": {
+              "cpu": "50m",
+              "memory": "64Mi"
+            },
+            "limits": {
+              "cpu": "500m",
+              "memory": "128Mi"
+            }
+          }
+        }
+      },
+      "argo-rollouts": {
+        "controller": {
+          "nodeSelector": {
+            "workload": "management"
+          },
+          "tolerations": [
+            {
+              "key": "workload",
+              "operator": "Equal",
+              "value": "management",
+              "effect": "NoSchedule"
+            }
+          ],
+          "replicas": 1,
+          "extraArgs": [
+            "--aws-verify-target-group"
+          ],
+          "metrics": {
+            "enabled": true,
+            "serviceMonitor": {
+              "enabled": false,
+              "additionalLabels": {
+                "release": "kube-prometheus-stack"
+              }
+            }
+          },
+          "resources": {
+            "requests": {
+              "cpu": "50m",
+              "memory": "64Mi"
+            },
+            "limits": {
+              "cpu": "250m",
+              "memory": "256Mi"
+            }
+          }
+        },
+        "dashboard": {
+          "enabled": false
+        },
+        "serviceAccount": {
+          "create": true,
+          "name": "argo-rollouts",
+          "annotations": {}
+        }
+      },
+      "aws-load-balancer-controller": {
+        "nodeSelector": {
+          "workload": "management"
+        },
+        "tolerations": [
+          {
+            "key": "workload",
+            "operator": "Equal",
+            "value": "management",
+            "effect": "NoSchedule"
+          }
+        ],
+        "clusterName": "retail-lab-eks",
+        "region": "ap-southeast-1",
+        "enableBackendSecurityGroup": true,
+        "replicaCount": 1,
+        "serviceAccount": {
+          "create": true,
+          "name": "aws-load-balancer-controller",
+          "annotations": {}
+        },
+        "resources": {
+          "requests": {
+            "cpu": "50m",
+            "memory": "128Mi"
+          },
+          "limits": {
+            "cpu": "500m",
+            "memory": "256Mi"
+          }
+        }
+      },
+      "cluster-autoscaler": {
+        "nodeSelector": {
+          "workload": "management"
+        },
+        "tolerations": [
+          {
+            "key": "workload",
+            "operator": "Equal",
+            "value": "management",
+            "effect": "NoSchedule"
+          }
+        ],
+        "cloudProvider": "aws",
+        "awsRegion": "ap-southeast-1",
+        "autoDiscovery": {
+          "clusterName": "retail-lab-eks"
+        },
+        "image": {
+          "tag": "v1.36.1"
+        },
+        "rbac": {
+          "serviceAccount": {
+            "create": true,
+            "name": "cluster-autoscaler",
+            "annotations": {}
+          }
+        },
+        "extraArgs": {
+          "balance-similar-node-groups": false,
+          "skip-nodes-with-system-pods": false
+        },
+        "resources": {
+          "requests": {
+            "cpu": "100m",
+            "memory": "128Mi"
+          },
+          "limits": {
+            "cpu": "500m",
+            "memory": "256Mi"
+          }
+        }
+      },
+      "external-secrets": {
+        "nodeSelector": {
+          "workload": "management"
+        },
+        "tolerations": [
+          {
+            "key": "workload",
+            "operator": "Equal",
+            "value": "management",
+            "effect": "NoSchedule"
+          }
+        ],
+        "installCRDs": true,
+        "webhook": {
+          "nodeSelector": {
+            "workload": "management"
+          },
+          "tolerations": [
+            {
+              "key": "workload",
+              "operator": "Equal",
+              "value": "management",
+              "effect": "NoSchedule"
+            }
+          ],
+          "resources": {
+            "requests": {
+              "cpu": "10m",
+              "memory": "32Mi"
+            },
+            "limits": {
+              "cpu": "100m",
+              "memory": "128Mi"
+            }
+          }
+        },
+        "certController": {
+          "nodeSelector": {
+            "workload": "management"
+          },
+          "tolerations": [
+            {
+              "key": "workload",
+              "operator": "Equal",
+              "value": "management",
+              "effect": "NoSchedule"
+            }
+          ],
+          "resources": {
+            "requests": {
+              "cpu": "10m",
+              "memory": "32Mi"
+            },
+            "limits": {
+              "cpu": "100m",
+              "memory": "128Mi"
+            }
+          }
+        },
+        "resources": {
+          "requests": {
+            "cpu": "50m",
+            "memory": "64Mi"
+          },
+          "limits": {
+            "cpu": "250m",
+            "memory": "256Mi"
+          }
+        }
+      },
+      "kube-prometheus-stack": {
+        "prometheus": {
+          "prometheusSpec": {
+            "nodeSelector": {
+              "workload": "management"
+            },
+            "tolerations": [
+              {
+                "key": "workload",
+                "operator": "Equal",
+                "value": "management",
+                "effect": "NoSchedule"
+              }
+            ],
+            "replicas": 1,
+            "retention": "7d",
+            "retentionSize": "24GB",
+            "scrapeInterval": "30s",
+            "evaluationInterval": "30s",
+            "resources": {
+              "requests": {
+                "cpu": "500m",
+                "memory": "2Gi"
+              },
+              "limits": {
+                "cpu": "1000m",
+                "memory": "4Gi"
+              }
+            },
+            "storageSpec": {
+              "volumeClaimTemplate": {
+                "spec": {
+                  "storageClassName": "gp3-retain",
+                  "accessModes": [
+                    "ReadWriteOnce"
+                  ],
+                  "resources": {
+                    "requests": {
+                      "storage": "30Gi"
+                    }
+                  }
+                }
+              }
+            },
+            "podMonitorSelectorNilUsesHelmValues": false,
+            "serviceMonitorSelectorNilUsesHelmValues": false
+          }
+        },
+        "grafana": {
+          "nodeSelector": {
+            "workload": "management"
+          },
+          "tolerations": [
+            {
+              "key": "workload",
+              "operator": "Equal",
+              "value": "management",
+              "effect": "NoSchedule"
+            }
+          ],
+          "service": {
+            "type": "ClusterIP"
+          },
+          "persistence": {
+            "enabled": true,
+            "storageClassName": "gp3-retain",
+            "size": "5Gi"
+          },
+          "admin": {
+            "existingSecret": "grafana-admin",
+            "userKey": "username",
+            "passwordKey": "password"
+          },
+          "additionalDataSources": [
+            {
+              "name": "Loki",
+              "type": "loki",
+              "url": "http://loki:3100",
+              "access": "proxy",
+              "uid": "loki"
+            },
+            {
+              "name": "CloudWatch",
+              "type": "cloudwatch",
+              "jsonData": {
+                "authType": "default",
+                "defaultRegion": "ap-southeast-1"
+              },
+              "uid": "cloudwatch"
+            }
+          ],
+          "serviceAccount": {
+            "create": true,
+            "name": "grafana",
+            "annotations": {}
+          },
+          "sidecar": {
+            "dashboards": {
+              "enabled": true,
+              "label": "grafana_dashboard",
+              "searchNamespace": "monitoring"
+            },
+            "resources": {
+              "requests": {
+                "cpu": "10m",
+                "memory": "32Mi"
+              },
+              "limits": {
+                "cpu": "100m",
+                "memory": "64Mi"
+              }
+            }
+          },
+          "resources": {
+            "requests": {
+              "cpu": "100m",
+              "memory": "256Mi"
+            },
+            "limits": {
+              "cpu": "500m",
+              "memory": "512Mi"
+            }
+          },
+          "initChownData": {
+            "resources": {
+              "requests": {
+                "cpu": "10m",
+                "memory": "32Mi"
+              },
+              "limits": {
+                "cpu": "100m",
+                "memory": "64Mi"
+              }
+            }
+          },
+          "downloadDashboards": {
+            "resources": {
+              "requests": {
+                "cpu": "10m",
+                "memory": "32Mi"
+              },
+              "limits": {
+                "cpu": "100m",
+                "memory": "64Mi"
+              }
+            }
+          }
+        },
+        "alertmanager": {
+          "alertmanagerSpec": {
+            "nodeSelector": {
+              "workload": "management"
+            },
+            "tolerations": [
+              {
+                "key": "workload",
+                "operator": "Equal",
+                "value": "management",
+                "effect": "NoSchedule"
+              }
+            ],
+            "replicas": 1,
+            "storage": {
+              "volumeClaimTemplate": {
+                "spec": {
+                  "storageClassName": "gp3-retain",
+                  "accessModes": [
+                    "ReadWriteOnce"
+                  ],
+                  "resources": {
+                    "requests": {
+                      "storage": "2Gi"
+                    }
+                  }
+                }
+              }
+            },
+            "resources": {
+              "requests": {
+                "cpu": "25m",
+                "memory": "64Mi"
+              },
+              "limits": {
+                "cpu": "250m",
+                "memory": "256Mi"
+              }
+            }
+          }
+        },
+        "prometheusOperator": {
+          "nodeSelector": {
+            "workload": "management"
+          },
+          "tolerations": [
+            {
+              "key": "workload",
+              "operator": "Equal",
+              "value": "management",
+              "effect": "NoSchedule"
+            }
+          ],
+          "admissionWebhooks": {
+            "patch": {
+              "nodeSelector": {
+                "workload": "management"
+              },
+              "tolerations": [
+                {
+                  "key": "workload",
+                  "operator": "Equal",
+                  "value": "management",
+                  "effect": "NoSchedule"
+                }
+              ],
+              "resources": {
+                "requests": {
+                  "cpu": "10m",
+                  "memory": "32Mi"
+                },
+                "limits": {
+                  "cpu": "100m",
+                  "memory": "64Mi"
+                }
+              }
+            }
+          },
+          "resources": {
+            "requests": {
+              "cpu": "50m",
+              "memory": "128Mi"
+            },
+            "limits": {
+              "cpu": "500m",
+              "memory": "256Mi"
+            }
+          },
+          "prometheusConfigReloader": {
+            "resources": {
+              "requests": {
+                "cpu": "10m",
+                "memory": "32Mi"
+              },
+              "limits": {
+                "cpu": "100m",
+                "memory": "64Mi"
+              }
+            }
+          }
+        },
+        "kube-state-metrics": {
+          "nodeSelector": {
+            "workload": "management"
+          },
+          "tolerations": [
+            {
+              "key": "workload",
+              "operator": "Equal",
+              "value": "management",
+              "effect": "NoSchedule"
+            }
+          ],
+          "resources": {
+            "requests": {
+              "cpu": "25m",
+              "memory": "64Mi"
+            },
+            "limits": {
+              "cpu": "250m",
+              "memory": "128Mi"
+            }
+          }
+        },
+        "prometheus-node-exporter": {
+          "tolerations": [
+            {
+              "operator": "Exists"
+            }
+          ],
+          "resources": {
+            "requests": {
+              "cpu": "10m",
+              "memory": "32Mi"
+            },
+            "limits": {
+              "cpu": "100m",
+              "memory": "64Mi"
+            }
+          }
+        },
+        "crds": {
+          "upgradeJob": {
+            "nodeSelector": {
+              "workload": "management"
+            },
+            "tolerations": [
+              {
+                "key": "workload",
+                "operator": "Equal",
+                "value": "management",
+                "effect": "NoSchedule"
+              }
+            ],
+            "resources": {
+              "requests": {
+                "cpu": "10m",
+                "memory": "64Mi"
+              },
+              "limits": {
+                "cpu": "100m",
+                "memory": "128Mi"
+              }
+            }
+          }
+        }
+      },
+      "loki": {
+        "deploymentMode": "SingleBinary",
+        "loki": {
+          "auth_enabled": false,
+          "commonConfig": {
+            "replication_factor": 1
+          },
+          "schemaConfig": {
+            "configs": [
+              {
+                "from": "2026-01-01",
+                "store": "tsdb",
+                "object_store": "s3",
+                "schema": "v13",
+                "index": {
+                  "prefix": "index_",
+                  "period": "24h"
+                }
+              }
+            ]
+          },
+          "storage": {
+            "type": "s3",
+            "bucketNames": {
+              "chunks": "REPLACE_LOG_BUCKET",
+              "ruler": "REPLACE_LOG_BUCKET",
+              "admin": "REPLACE_LOG_BUCKET"
+            },
+            "s3": {
+              "region": "ap-southeast-1"
+            }
+          },
+          "limits_config": {
+            "retention_period": "168h"
+          },
+          "compactor": {
+            "retention_enabled": true,
+            "delete_request_store": "s3"
+          },
+          "image": {
+            "tag": "3.6.16"
+          }
+        },
+        "singleBinary": {
+          "nodeSelector": {
+            "workload": "management"
+          },
+          "tolerations": [
+            {
+              "key": "workload",
+              "operator": "Equal",
+              "value": "management",
+              "effect": "NoSchedule"
+            }
+          ],
+          "replicas": 1,
+          "resources": {
+            "requests": {
+              "cpu": "250m",
+              "memory": "512Mi"
+            },
+            "limits": {
+              "cpu": "1000m",
+              "memory": "2Gi"
+            }
+          },
+          "persistence": {
+            "enabled": true,
+            "storageClass": "gp3-retain",
+            "size": "10Gi"
+          }
+        },
+        "backend": {
+          "replicas": 0
+        },
+        "read": {
+          "replicas": 0
+        },
+        "write": {
+          "replicas": 0
+        },
+        "gateway": {
+          "enabled": false
+        },
+        "chunksCache": {
+          "enabled": false
+        },
+        "resultsCache": {
+          "enabled": false
+        },
+        "serviceAccount": {
+          "create": true,
+          "name": "loki",
+          "annotations": {}
+        },
+        "fullnameOverride": "loki",
+        "test": {
+          "enabled": false
+        },
+        "lokiCanary": {
+          "enabled": false
+        },
+        "sidecar": {
+          "resources": {
+            "requests": {
+              "cpu": "10m",
+              "memory": "64Mi"
+            },
+            "limits": {
+              "cpu": "100m",
+              "memory": "128Mi"
+            }
+          }
+        }
+      },
+      "metrics-server": {
+        "nodeSelector": {
+          "workload": "management"
+        },
+        "tolerations": [
+          {
+            "key": "workload",
+            "operator": "Equal",
+            "value": "management",
+            "effect": "NoSchedule"
+          }
+        ],
+        "replicas": 1,
+        "resources": {
+          "requests": {
+            "cpu": "50m",
+            "memory": "64Mi"
+          },
+          "limits": {
+            "cpu": "250m",
+            "memory": "128Mi"
+          }
+        }
+      },
+      "velero": {
+        "nodeSelector": {
+          "workload": "management"
+        },
+        "tolerations": [
+          {
+            "key": "workload",
+            "operator": "Equal",
+            "value": "management",
+            "effect": "NoSchedule"
+          }
+        ],
+        "credentials": {
+          "useSecret": false
+        },
+        "serviceAccount": {
+          "server": {
+            "create": true,
+            "name": "velero",
+            "annotations": {}
+          }
+        },
+        "snapshotsEnabled": false,
+        "deployNodeAgent": false,
+        "configuration": {
+          "backupStorageLocation": [
+            {
+              "name": "default",
+              "provider": "aws",
+              "bucket": "REPLACE_BACKUP_BUCKET",
+              "prefix": "velero",
+              "config": {
+                "region": "ap-southeast-1"
+              }
+            }
+          ]
+        },
+        "initContainers": [
+          {
+            "name": "aws-plugin",
+            "image": "velero/velero-plugin-for-aws:v1.14.0",
+            "volumeMounts": [
+              {
+                "mountPath": "/target",
+                "name": "plugins"
+              }
+            ],
+            "resources": {
+              "requests": {
+                "cpu": "10m",
+                "memory": "32Mi"
+              },
+              "limits": {
+                "cpu": "100m",
+                "memory": "64Mi"
+              }
+            }
+          }
+        ],
+        "schedules": {
+          "retail-daily": {
+            "schedule": "0 19 * * *",
+            "template": {
+              "ttl": "336h0m0s",
+              "includedNamespaces": [
+                "retail-dev",
+                "retail-prod",
+                "argocd",
+                "argo-rollouts",
+                "external-secrets",
+                "monitoring"
+              ],
+              "excludedResources": [
+                "secrets"
+              ],
+              "snapshotVolumes": false
+            }
+          }
+        },
+        "resources": {
+          "requests": {
+            "cpu": "100m",
+            "memory": "128Mi"
+          },
+          "limits": {
+            "cpu": "500m",
+            "memory": "256Mi"
+          }
+        },
+        "upgradeJobResources": {
+          "requests": {
+            "cpu": "10m",
+            "memory": "32Mi"
+          },
+          "limits": {
+            "cpu": "100m",
+            "memory": "64Mi"
+          }
+        }
+      }
+    },
+    "source_commit": "3835a35f8431a34b28b686d55fc5a8bea8b5f2b9"
+  }
+}
