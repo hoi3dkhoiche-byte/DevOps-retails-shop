@@ -111,6 +111,7 @@
         "ec2:DeleteTags",
         "ec2:CreateNetworkInterface",
         "ec2:DeleteNetworkInterface",
+        "ec2:DeleteNetworkInterfacePermission",
         "ec2:DetachNetworkInterface"
       ],
       "Resource": "*",
@@ -255,6 +256,8 @@
       ],
       "Resource": [
         "arn:aws:elasticache:__AWS_REGION__:__AWS_ACCOUNT_ID__:replicationgroup:retail-lab-redis",
+        "arn:aws:elasticache:__AWS_REGION__:__AWS_ACCOUNT_ID__:cluster:retail-lab-redis*",
+        "arn:aws:elasticache:__AWS_REGION__:__AWS_ACCOUNT_ID__:parametergroup:*",
         "arn:aws:elasticache:__AWS_REGION__:__AWS_ACCOUNT_ID__:subnetgroup:*",
         "arn:aws:elasticache:__AWS_REGION__:__AWS_ACCOUNT_ID__:user:retail-*",
         "arn:aws:elasticache:__AWS_REGION__:__AWS_ACCOUNT_ID__:usergroup:retail-checkout"
@@ -789,8 +792,7 @@
       "Sid": "MqNetworkInterfacePermissions",
       "Effect": "Allow",
       "Action": [
-        "ec2:CreateNetworkInterfacePermission",
-        "ec2:DeleteNetworkInterfacePermission"
+        "ec2:CreateNetworkInterfacePermission"
       ],
       "Resource": "*",
       "Condition": {
