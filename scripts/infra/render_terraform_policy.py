@@ -71,7 +71,7 @@ def render(account, region, bucket):
         "Effect": "Allow", "Principal": {"Federated": "arn:aws:iam::" + account + ":oidc-provider/token.actions.githubusercontent.com"},
         "Action": "sts:AssumeRoleWithWebIdentity", "Condition": {"StringEquals": {
             "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-            "token.actions.githubusercontent.com:sub": "repo:hoi3dkhoiche-byte/DevOps-retails-shop:ref:refs/heads/main"}}}]}
+            "token.actions.githubusercontent.com:sub": "repo:hoi3dkhoiche-byte@233548395/DevOps-retails-shop@1433879689:ref:refs/heads/main"}}}]}
     return parts, trust
 
 

@@ -141,7 +141,7 @@ class TerraformPolicyTests(unittest.TestCase):
         statement = self.trust["Statement"][0]
         self.assertEqual(statement["Condition"]["StringEquals"], {
             "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-            "token.actions.githubusercontent.com:sub": "repo:hoi3dkhoiche-byte/DevOps-retails-shop:ref:refs/heads/main"})
+            "token.actions.githubusercontent.com:sub": "repo:hoi3dkhoiche-byte@233548395/DevOps-retails-shop@1433879689:ref:refs/heads/main"})
 
     def test_passrole_and_dynamic_secrets_are_project_scoped(self):
         statements = {item["Sid"]: item for part in self.parts for item in part["Statement"]}

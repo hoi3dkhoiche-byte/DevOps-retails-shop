@@ -115,7 +115,7 @@ resource "aws_iam_role" "terraform" {
   lifecycle { prevent_destroy = true }
   assume_role_policy = jsonencode({ Version = "2012-10-17", Statement = [{
     Effect    = "Allow", Principal = { Federated = var.github_oidc_provider_arn }, Action = "sts:AssumeRoleWithWebIdentity"
-    Condition = { StringEquals = { "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com", "token.actions.githubusercontent.com:sub" = "repo:hoi3dkhoiche-byte/DevOps-retails-shop:ref:refs/heads/main" } }
+    Condition = { StringEquals = { "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com", "token.actions.githubusercontent.com:sub" = "repo:hoi3dkhoiche-byte@233548395/DevOps-retails-shop@1433879689:ref:refs/heads/main" } }
   }] })
 }
 # Operator supplies an explicit reviewed AWS infrastructure policy during bootstrap.
