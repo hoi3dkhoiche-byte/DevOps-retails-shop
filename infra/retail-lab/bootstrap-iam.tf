@@ -5,6 +5,7 @@ locals {
 }
 
 resource "aws_iam_role_policy" "backend_bootstrap" {
+  name = "retail-lab-backend-bootstrap"
   role = aws_iam_role.workload["bootstrap"].id
   policy = jsonencode({ Version = "2012-10-17", Statement = [
     {

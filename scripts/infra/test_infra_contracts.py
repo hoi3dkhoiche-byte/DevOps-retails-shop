@@ -144,7 +144,7 @@ class RegionalPreflightTests(unittest.TestCase):
             aws.assert_any_call("opensearch", "describe-instance-type-limits", "--engine-version", "OpenSearch_3.3",
                                 "--instance-type", "r8g.medium.search")
             aws.assert_any_call("rds", "describe-orderable-db-instance-options", "--engine", "mysql", "--engine-version", "8.4.11",
-                                "--db-instance-class", "db.t4g.small", "--storage-type", "gp3", "--vpc")
+                                "--db-instance-class", "db.t4g.small", "--vpc")
             aws.assert_any_call("mq", "describe-broker-instance-options", "--engine-type", "RABBITMQ",
                                 "--host-instance-type", "mq.m7g.large")
             self.assertNotIn("get-secret-value", operations)
@@ -326,7 +326,7 @@ class LabProfilePreflightTests(unittest.TestCase):
                                          ("ec2", "describe-instance-types")])
         api.assert_any_call("ec2", "describe-instance-types", "--instance-types", "m7i-flex.large")
         api.assert_any_call("rds", "describe-orderable-db-instance-options", "--engine", "mysql", "--engine-version", "8.4.11",
-                            "--db-instance-class", "db.t4g.micro", "--storage-type", "gp3", "--vpc")
+                            "--db-instance-class", "db.t4g.micro", "--vpc")
         api.assert_any_call("mq", "describe-broker-instance-options", "--engine-type", "RABBITMQ", "--host-instance-type", "mq.m7g.medium")
 
     def test_free_lab_rejects_missing_false_wrong_type_or_wrong_architecture_metadata(self):

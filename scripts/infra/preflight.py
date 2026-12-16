@@ -438,7 +438,7 @@ def check(config):
     mysql = aws("rds", "describe-db-engine-versions", "--engine", "mysql", "--engine-version", "8.4.11")
     if not any(item.get("EngineVersion") == "8.4.11" and item.get("Status") == "available" for item in mysql.get("DBEngineVersions", [])):
         raise ValueError("RDS MySQL 8.4.11 is not available in Singapore")
-    options = aws("rds", "describe-orderable-db-instance-options", "--engine", "mysql", "--engine-version", "8.4.11", "--db-instance-class", settings["mysql_instance_class"], "--storage-type", "gp3", "--vpc")
+    options = aws("rds", "describe-orderable-db-instance-options", "--engine", "mysql", "--engine-version", "8.4.11", "--db-instance-class", settings["mysql_instance_class"], "--vpc")
     if not any(isinstance(item, dict) and item.get("DBInstanceClass") == settings["mysql_instance_class"]
                and item.get("Engine") == "mysql" and item.get("EngineVersion") == "8.4.11"
                and item.get("StorageType") == "gp3" and item.get("Vpc") is True
