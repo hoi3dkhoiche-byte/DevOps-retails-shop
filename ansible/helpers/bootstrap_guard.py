@@ -87,6 +87,13 @@ def build_contract(repo: Path, account: str, region: str, cluster: str, deployme
     require(isinstance(profile, str) and profile in {"lab", "architecture"}, "Invalid GitOps deployment profile")
     require(deployment_profile is None or profile == deployment_profile,
             "GitOps deployment profile differs from the checked Terraform outputs")
+    if "production" not in config:
+        prod_enabled = True
+    else:
+        production = config["production"]
+        require(isinstance(production, dict) and type(production.get("enabled")) is bool,
+                "GitOps production configuration must be a mapping with an explicit boolean enabled switch")
+        prod_enabled = production["enabled"]
     validate_root(root, config)
     charts = {}
     for chart in ("external-secrets", "argo-cd"):
@@ -120,7 +127,8 @@ def build_contract(repo: Path, account: str, region: str, cluster: str, deployme
     if profile == "architecture":
         platform_applications += ["cluster-autoscaler", "loki", "alloy", "velero"]
     return {"config": config, "versions": versions, "root": root, "charts": charts,
-            "deployment_profile": profile, "platform_applications": platform_applications,
+            "deployment_profile": profile, "production_enabled": prod_enabled,
+            "platform_applications": platform_applications,
             "expected_external_secrets": expected_secrets, "eso_sources": eso_sources}
 
 

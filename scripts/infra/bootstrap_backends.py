@@ -59,8 +59,8 @@ def write_secret(client, arn, value):
 def generate_password():
     """Generate a 48-character password satisfying backend character rules."""
     # Explicit classes avoid probabilistic OpenSearch master/internal-user
-    # rejection. This alphabet also avoids MQ's reserved comma/colon/equals.
-    groups = (string.ascii_uppercase, string.ascii_lowercase, string.digits, "!#$%*+?-_")
+    # rejection. Exclude MQ's comma/colon/equals and '$' (go-envconfig v0.1.1 expands $VAR).
+    groups = (string.ascii_uppercase, string.ascii_lowercase, string.digits, "!#%+*?-_")
     alphabet = "".join(groups)
     characters = [secrets.choice(group) for group in groups]
     characters.extend(secrets.choice(alphabet) for _ in range(44))

@@ -75,7 +75,7 @@ run "reuse_existing_opensearch_role" {
 run "default_architecture_capacity_includes_all_environments" {
   command = apply
   assert {
-    condition     = output.deployment_profile == "architecture" && toset(keys(aws_eks_node_group.role)) == toset(["management", "dev", "prod"])
+    condition     = output.deployment_profile == "architecture" && output.production_workers_enabled && toset(keys(aws_eks_node_group.role)) == toset(["management", "dev", "prod"])
     error_message = "The architecture profile must retain management, dev and prod groups."
   }
   assert {
@@ -103,7 +103,7 @@ run "explicit_lab_is_small_and_disposable" {
   variables { deployment_profile = "lab" }
   assert {
     condition = (
-      output.deployment_profile == "lab" && toset(keys(aws_eks_node_group.role)) == toset(["management", "dev"]) &&
+      output.deployment_profile == "lab" && output.production_workers_enabled && toset(keys(aws_eks_node_group.role)) == toset(["management", "dev", "prod"]) &&
       alltrue([for template in aws_launch_template.nodes : template.instance_type == "m7i-flex.large"]) &&
       jsondecode(aws_eks_addon.cni.configuration_values).env.ENABLE_PREFIX_DELEGATION == "true" &&
       jsondecode(aws_eks_addon.cni.configuration_values).env.POD_SECURITY_GROUP_ENFORCING_MODE == "standard" &&
@@ -120,7 +120,7 @@ run "explicit_lab_is_small_and_disposable" {
       jsondecode(aws_cloudformation_stack.managed_backends.template_body).Resources.Search.Properties.EBSOptions.VolumeSize == 10 &&
       jsondecode(aws_cloudformation_stack.managed_backends.template_body).Resources.Redis.Properties.CacheNodeType == "cache.t4g.small"
     )
-    error_message = "Lab must keep two small amd64 workers, disposable small RDS and a one-subnet broker without changing Redis."
+    error_message = "Lab must keep three small amd64 workers (management, dev, prod), disposable small RDS and a one-subnet broker without changing Redis."
   }
 }
 
@@ -130,13 +130,22 @@ run "reject_an_unknown_deployment_profile" {
   expect_failures = [var.deployment_profile]
 }
 
-run "lab_cannot_enable_production_workers" {
-  command = plan
+run "lab_can_disable_production_workers" {
+  command = apply
   variables {
     deployment_profile           = "lab"
-    deploy_production_node_group = true
+    deploy_production_node_group = false
   }
-  expect_failures = [var.deploy_production_node_group]
+  assert {
+    condition = (
+      output.deployment_profile == "lab" &&
+      !output.production_workers_enabled &&
+      toset(keys(aws_eks_node_group.role)) == toset(["management", "dev"]) &&
+      toset(keys(aws_launch_template.nodes)) == toset(["management", "dev"]) &&
+      alltrue([for template in aws_launch_template.nodes : template.instance_type == "m7i-flex.large"])
+    )
+    error_message = "Lab must allow explicitly disabling production workers for a dev-only cluster."
+  }
 }
 
 run "lab_cannot_expand_mysql" {
@@ -153,6 +162,7 @@ run "dev_only_capacity_omits_production_workers" {
   variables { deploy_production_node_group = false }
   assert {
     condition = alltrue([
+      !output.production_workers_enabled,
       toset(keys(aws_eks_node_group.role)) == toset(["management", "dev"]),
       toset(keys(aws_launch_template.nodes)) == toset(["management", "dev"]),
       toset(keys(aws_autoscaling_group_tag.discovery)) == toset(["management", "dev"]),

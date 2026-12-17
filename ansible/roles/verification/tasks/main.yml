@@ -28,12 +28,50 @@
 - name: Load expected GitOps Applications
   ansible.builtin.set_fact:
     verification_verification_contract: "{{ verification_verification_guard.stdout | from_json }}"
+    verification_prod_node_names: []
+    verification_prod_release_enabled: false
     verification_expected_dev_applications:
       - retail-dev-ui
       - retail-dev-catalog
       - retail-dev-cart
       - retail-dev-checkout
       - retail-dev-orders
+    verification_expected_prod_applications:
+      - retail-prod-ui
+      - retail-prod-catalog
+      - retail-prod-cart
+      - retail-prod-checkout
+      - retail-prod-orders
+
+- name: Wait for ready production worker nodes when enabled
+  kubernetes.core.k8s_info:
+    kubeconfig: "{{ retail_kubeconfig }}"
+    context: "{{ retail_kube_context }}"
+    api_version: v1
+    kind: Node
+    label_selectors:
+      - workload=prod
+  environment: "{{ retail_aws_environment }}"
+  register: verification_prod_nodes
+  until: >-
+    verification_prod_nodes.resources | length > 0 and
+    verification_prod_nodes.resources | map(attribute='status.conditions', default=[]) | flatten
+    | selectattr('type', 'equalto', 'Ready') | selectattr('status', 'equalto', 'True') | list | length
+    == verification_prod_nodes.resources | length
+  retries: 60
+  delay: 5
+  when: retail_target.production_workers_enabled | default(true) | bool
+
+- name: Require ready production worker nodes
+  ansible.builtin.assert:
+    that:
+      - verification_prod_nodes.resources | length > 0
+      - >-
+        verification_prod_nodes.resources | map(attribute='status.conditions', default=[]) | flatten
+        | selectattr('type', 'equalto', 'Ready') | selectattr('status', 'equalto', 'True') | list | length
+        == verification_prod_nodes.resources | length
+    fail_msg: Expected at least one Ready EKS worker node labeled workload=prod.
+  when: retail_target.production_workers_enabled | default(true) | bool
 
 - name: Read the configured dev release
   ansible.builtin.set_fact:
@@ -56,6 +94,35 @@
   loop_control:
     label: "{{ item.key }}"
 
+- name: Read the configured prod release
+  ansible.builtin.set_fact:
+    verification_prod_release: "{{ lookup('ansible.builtin.file', retail_gitops_dir ~ '/environments/prod/images.yaml') | from_yaml }}"
+  when: verification_verification_contract.production_enabled | default(false) | bool
+
+- name: Record whether a prod release is enabled for verification
+  ansible.builtin.set_fact:
+    verification_prod_release_enabled: "{{ verification_prod_release.release.enabled | default(false) | bool }}"
+  when: verification_verification_contract.production_enabled | default(false) | bool
+
+- name: Require a complete digest-pinned prod release when enabled
+  ansible.builtin.assert:
+    that:
+      - verification_prod_release.release.enabled | bool
+      - verification_prod_release.release.backend_profile == 'mysql-redis-opensearch'
+      - verification_prod_release.images.keys() | sort == ['cart', 'catalog', 'checkout', 'orders', 'ui']
+    fail_msg: Verification requires a complete digest-pinned release when prod is enabled in the canonical GitOps repository.
+  when: verification_prod_release_enabled | bool
+
+- name: Require registry digests for every prod image
+  ansible.builtin.assert:
+    that:
+      - item.value.digest is match('^sha256:[0-9a-f]{64}$')
+      - item.value.reference == item.value.repository ~ '@' ~ item.value.digest
+  loop: "{{ (verification_prod_release.images | default({})) | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  when: verification_prod_release_enabled | bool
+
 - name: Wait for the root and platform Applications to synchronize
   kubernetes.core.k8s_info:
     kubeconfig: "{{ retail_kubeconfig }}"
@@ -74,6 +141,7 @@
   delay: 5
   loop: >-
     {{ ['retail-root', 'retail-argocd-secrets', 'retail-platform-resources', 'retail-dev-configuration']
+       + (['retail-prod-configuration'] if (verification_verification_contract.production_enabled | default(false) | bool) else [])
        + verification_verification_contract.platform_applications }}
 
 - name: Wait for all five dev Applications to synchronize
@@ -208,10 +276,184 @@
       - verification_verified_runtime_images.rc == 0
     fail_msg: "{{ verification_verified_runtime_images.stderr | default('Runtime image identity verification failed.') }}"
 
+- name: Verify production GitOps Applications, credentials, worker placement and pods
+  when: verification_prod_release_enabled | bool
+  block:
+    - name: Wait for all five prod Applications to synchronize
+      kubernetes.core.k8s_info:
+        kubeconfig: "{{ retail_kubeconfig }}"
+        context: "{{ retail_kube_context }}"
+        api_version: argoproj.io/v1alpha1
+        kind: Application
+        namespace: argocd
+        name: "{{ item }}"
+      environment: "{{ retail_aws_environment }}"
+      register: verification_verified_prod_application
+      until: >-
+        verification_verified_prod_application.resources | length == 1 and
+        verification_verified_prod_application.resources[0].status.sync.status | default('') == 'Synced' and
+        verification_verified_prod_application.resources[0].status.health.status | default('') == 'Healthy'
+      retries: 120
+      delay: 5
+      loop: "{{ verification_expected_prod_applications }}"
+
+    - name: Read prod SecretStores
+      kubernetes.core.k8s_info:
+        kubeconfig: "{{ retail_kubeconfig }}"
+        context: "{{ retail_kube_context }}"
+        api_version: external-secrets.io/v1
+        kind: SecretStore
+        namespace: retail-prod
+      environment: "{{ retail_aws_environment }}"
+      register: verification_verified_prod_secretstores
+
+    - name: Require a ready prod SecretStore
+      ansible.builtin.assert:
+        that:
+          - verification_verified_prod_secretstores.resources | length > 0
+          - >-
+            verification_verified_prod_secretstores.resources | map(attribute='status.conditions', default=[]) | flatten
+            | selectattr('type', 'equalto', 'Ready') | selectattr('status', 'equalto', 'True') | list | length
+            == verification_verified_prod_secretstores.resources | length
+
+    - name: Read prod ExternalSecrets without retrieving Secret values
+      kubernetes.core.k8s_info:
+        kubeconfig: "{{ retail_kubeconfig }}"
+        context: "{{ retail_kube_context }}"
+        api_version: external-secrets.io/v1
+        kind: ExternalSecret
+        namespace: retail-prod
+      environment: "{{ retail_aws_environment }}"
+      register: verification_verified_prod_external_secrets
+
+    - name: Require all prod external credentials to be ready
+      ansible.builtin.assert:
+        that:
+          - >-
+            verification_verified_prod_external_secrets.resources | map(attribute='metadata.name') | sort
+            == ['cart-mysql', 'catalog-mysql', 'catalog-opensearch', 'checkout-redis', 'orders-mysql', 'orders-rabbitmq']
+          - >-
+            verification_verified_prod_external_secrets.resources | map(attribute='status.conditions', default=[]) | flatten
+            | selectattr('type', 'equalto', 'Ready') | selectattr('status', 'equalto', 'True') | list | length
+            == verification_verified_prod_external_secrets.resources | length
+
+    - name: Wait for ready pods of each prod service
+      kubernetes.core.k8s_info:
+        kubeconfig: "{{ retail_kubeconfig }}"
+        context: "{{ retail_kube_context }}"
+        api_version: v1
+        kind: Pod
+        namespace: retail-prod
+        label_selectors:
+          - "app.kubernetes.io/instance={{ item }}"
+      environment: "{{ retail_aws_environment }}"
+      register: verification_verified_prod_pods
+      until: >-
+        verification_verified_prod_pods.resources | rejectattr('metadata.deletionTimestamp', 'defined') | list | length > 0 and
+        verification_verified_prod_pods.resources | rejectattr('metadata.deletionTimestamp', 'defined')
+        | map(attribute='status.conditions', default=[]) | flatten | selectattr('type', 'equalto', 'Ready')
+        | selectattr('status', 'equalto', 'True') | list | length
+        == verification_verified_prod_pods.resources | rejectattr('metadata.deletionTimestamp', 'defined') | list | length
+      retries: 120
+      delay: 5
+      loop:
+        - ui
+        - catalog
+        - cart
+        - checkout
+        - orders
+
+    - name: Read production worker nodes for prod pod placement check
+      kubernetes.core.k8s_info:
+        kubeconfig: "{{ retail_kubeconfig }}"
+        context: "{{ retail_kube_context }}"
+        api_version: v1
+        kind: Node
+        label_selectors:
+          - workload=prod
+      environment: "{{ retail_aws_environment }}"
+      register: verification_verified_prod_nodes
+
+    - name: Record verified production worker node names
+      ansible.builtin.set_fact:
+        verification_prod_node_names: "{{ verification_verified_prod_nodes.resources | map(attribute='metadata.name') | list }}"
+
+    - name: Check prod pods run only on workload=prod worker nodes
+      ansible.builtin.assert:
+        that:
+          - verification_prod_node_names | length > 0
+          - >-
+            verification_verified_prod_nodes.resources | map(attribute='status.conditions', default=[]) | flatten
+            | selectattr('type', 'equalto', 'Ready') | selectattr('status', 'equalto', 'True') | list | length
+            == verification_verified_prod_nodes.resources | length
+          - >-
+            item.resources | rejectattr('metadata.deletionTimestamp', 'defined')
+            | map(attribute='spec.nodeName', default='')
+            | select('in', verification_prod_node_names) | list | length
+            == item.resources | rejectattr('metadata.deletionTimestamp', 'defined') | list | length
+        fail_msg: "{{ item.item }} prod pods must run exclusively on Ready workload=prod worker nodes."
+      loop: "{{ verification_verified_prod_pods.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Check prod pods use the reviewed image digest
+      ansible.builtin.assert:
+        that:
+          - >-
+            item.resources | rejectattr('metadata.deletionTimestamp', 'defined') | map(attribute='spec.containers') | flatten
+            | selectattr('image', 'equalto', verification_prod_release.images[item.item].reference) | list | length
+            == item.resources | rejectattr('metadata.deletionTimestamp', 'defined') | list | length
+        fail_msg: "{{ item.item }} pods do not use the prod release image reference from GitOps."
+      loop: "{{ verification_verified_prod_pods.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Verify prod runtime image IDs against immutable CI evidence
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - "{{ retail_source_dir }}/ansible/helpers/verify_pods.py"
+        stdin: "{{ {'images': verification_prod_release.images, 'results': verification_verified_prod_pods.results} | to_json }}"
+      no_log: true
+      register: verification_verified_prod_runtime_images
+      changed_when: false
+      failed_when: false
+
+    - name: Require prod runtime image identity verification to pass
+      ansible.builtin.assert:
+        that:
+          - verification_verified_prod_runtime_images.rc == 0
+        fail_msg: "{{ verification_verified_prod_runtime_images.stderr | default('Prod runtime image identity verification failed.') }}"
+
 - name: Report the scope of this read-only verification
   ansible.builtin.debug:
-    msg:
-      - Root, platform and five dev Applications are Synced/Healthy; dev ESO resources and service pods are ready.
-      - Pod runtime image IDs match the manifest digest or image configuration ID recorded by CI.
-      - "Verified source commit: {{ verification_verification_release.release.source_commit }}"
-      - This checks deployment readiness. Run the separate dev acceptance helper before promoting to production; no accepted.json was created.
+    msg: >-
+      {{ [
+        'Root, platform and five dev Applications are Synced/Healthy; dev ESO resources and service pods are ready.',
+        (
+          'Production workers (workload=prod) are Ready.'
+          if (retail_target.production_workers_enabled | default(true) | bool)
+          else 'Production workers (workload=prod) are disabled in Terraform outputs.'
+        ),
+        (
+          'Five prod Applications are Synced/Healthy; prod ESO resources, workload=prod placement and service pods are ready.'
+          if (verification_prod_release_enabled | bool)
+          else (
+            'retail-prod-configuration is Synced/Healthy; prod workloads are not yet enabled in environments/prod/images.yaml.'
+            if (verification_verification_contract.production_enabled | default(false) | bool)
+            else 'Production GitOps applications are disabled in config.yaml (dev-only verification).'
+          )
+        ),
+        'Pod runtime image IDs match the manifest digest or image configuration ID recorded by CI.',
+        'Verified dev source commit: ' ~ verification_verification_release.release.source_commit,
+      ] + (
+        ['Verified prod source commit: ' ~ verification_prod_release.release.source_commit]
+        if (verification_prod_release_enabled | bool)
+        else []
+      ) + [
+        (
+          'This checks dev and prod deployment readiness; no accepted.json was created.'
+          if (verification_prod_release_enabled | bool)
+          else 'This checks deployment readiness. Run the separate dev acceptance helper before promoting to production; no accepted.json was created.'
+        ),
+      ] }}

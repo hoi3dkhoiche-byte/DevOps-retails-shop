@@ -110,6 +110,19 @@ class BootstrapGuardTests(unittest.TestCase):
             with self.subTest(profile=profile), self.assertRaisesRegex(ValueError, "profile"):
                 self.contract()
 
+    def test_optional_production_switch_defaults_true_and_validates_mapping(self):
+        self.assertIs(self.contract()["production_enabled"], True)
+        for enabled in (True, False):
+            self.config["production"] = {"enabled": enabled}
+            self.write()
+            with self.subTest(enabled=enabled):
+                self.assertIs(self.contract()["production_enabled"], enabled)
+        for bad in (None, True, {}, {"enabled": "true"}, {"enabled": 1}):
+            self.config["production"] = bad
+            self.write()
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "production"):
+                self.contract()
+
     def test_wrong_account_is_rejected(self):
         self.config["accountId"] = "999988887777"
         self.write()

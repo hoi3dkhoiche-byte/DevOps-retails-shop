@@ -61,6 +61,16 @@ class VerifyPodTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "all five"):
             pods.verify(value)
 
+    def test_missing_image_entry_fails_and_prod_named_pods_pass(self):
+        value = fixture()
+        del value["images"]["ui"]
+        with self.assertRaisesRegex(ValueError, "five"):
+            pods.verify(value)
+        prod = fixture()
+        for result in prod["results"]:
+            result["resources"][0]["metadata"]["name"] = f"retail-prod-{result['item']}-0"
+        self.assertEqual(set(pods.verify(prod)["verified_pods"]), pods.SERVICES)
+
     def test_terminating_old_image_is_ignored(self):
         value = fixture()
         old = copy.deepcopy(value["results"][0]["resources"][0])

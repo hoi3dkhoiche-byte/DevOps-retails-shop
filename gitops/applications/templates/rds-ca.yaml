@@ -1,3 +1,4 @@
+{{- if include "retail.deploymentEnabled" . }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -7,3 +8,4 @@ data:
     {{- .Files.Get "files/rds-ca.pem" | nindent 4 }}
 binaryData:
   rds-truststore.p12: {{ .Files.Get "files/rds-truststore.p12" | b64enc | quote }}
+{{- end }}

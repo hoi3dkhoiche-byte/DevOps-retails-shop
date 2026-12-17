@@ -1,9 +1,13 @@
-{{- range $env := list "dev" "prod" }}
+{{- if include "retail.deploymentEnabled" . }}
+{{- $envs := ternary (list "dev" "prod") (list "dev") (eq (include "retail.productionEnabled" .) "true") -}}
+{{- range $env := $envs }}
 ---
 apiVersion: v1
 kind: Namespace
 metadata:
   name: retail-{{ $env }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-20"
   labels:
     retail/environment: {{ $env }}
 ---
@@ -12,6 +16,8 @@ kind: AppProject
 metadata:
   name: retail-{{ $env }}
   namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-20"
 spec:
   sourceRepos:
     - {{ $.Values.sourceRepo | quote }}
@@ -27,6 +33,8 @@ kind: AppProject
 metadata:
   name: retail-platform
   namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-20"
 spec:
   sourceRepos:
     - {{ .Values.gitopsRepo | quote }}
@@ -44,3 +52,4 @@ spec:
   clusterResourceWhitelist:
     - group: '*'
       kind: '*'
+{{- end }}

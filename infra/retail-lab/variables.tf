@@ -104,13 +104,9 @@ variable "mysql_multi_az" {
 }
 
 variable "deploy_production_node_group" {
-  description = "Defaults to false for lab and true for architecture. Only architecture can enable production workers; disabling an existing group destroys its workers."
+  description = "Defaults to true for both lab and architecture; set false explicitly for a dev-only cluster. Disabling an existing group destroys its workers."
   type        = bool
   default     = null
-  validation {
-    condition     = var.deployment_profile == "architecture" || var.deploy_production_node_group == null || var.deploy_production_node_group == false
-    error_message = "Production workers require the architecture profile."
-  }
 }
 
 variable "create_opensearch_service_linked_role" {
@@ -140,7 +136,7 @@ locals {
   app_cidrs            = ["10.0.40.0/22", "10.0.60.0/22", "10.0.80.0/22"]
   data_cidrs           = ["10.0.100.0/24", "10.0.110.0/24", "10.0.120.0/24"]
   lab_profile          = var.deployment_profile == "lab"
-  production_workers   = var.deploy_production_node_group == null ? !local.lab_profile : var.deploy_production_node_group
+  production_workers   = var.deploy_production_node_group == null ? true : var.deploy_production_node_group
   mysql_instance_class = var.mysql_instance_class == null ? (local.lab_profile ? "db.t4g.micro" : "db.t4g.small") : var.mysql_instance_class
   mysql_storage_gib    = local.lab_profile ? 20 : 30
   mysql_backup_days    = local.lab_profile ? 1 : 7
@@ -156,6 +152,7 @@ locals {
   lab_groups = {
     management = { instance = "m7i-flex.large", disk = 30, maximum = 1, subnets = [0] }
     dev        = { instance = "m7i-flex.large", disk = 30, maximum = 1, subnets = [0, 1, 2] }
+    prod       = { instance = "m7i-flex.large", disk = 30, maximum = 1, subnets = [0, 1, 2] }
   }
   groups = { for name, group in(local.lab_profile ? local.lab_groups : local.architecture_groups) :
     name => group if name != "prod" || local.production_workers

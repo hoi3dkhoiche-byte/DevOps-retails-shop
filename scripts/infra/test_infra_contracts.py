@@ -378,20 +378,29 @@ class LabProfilePreflightTests(unittest.TestCase):
 
     def test_invalid_profile_or_lab_expansion_fails_before_any_aws_call(self):
         for change in ({"deployment_profile": "free"}, {"deployment_profile": None}, {"deployment_profile": []},
-                       {"deploy_production_node_group": True}, {"mysql_multi_az": True}, {"mysql_instance_class": "db.t4g.small"}):
+                       {"mysql_multi_az": True}, {"mysql_instance_class": "db.t4g.small"}):
             config = dict(self.config, **change)
             with self.subTest(change=change), patch.object(preflight, "aws") as api, self.assertRaises(ValueError):
                 preflight.check(config)
             api.assert_not_called()
 
+    def test_lab_accepts_production_node_group_boolean_setting(self):
+        for flag in (True, False):
+            config = dict(self.config, deploy_production_node_group=flag)
+            with self.subTest(flag=flag), patch.object(preflight, "aws", side_effect=self.aws):
+                preflight.check(config)
+
     def test_saved_plan_profile_comes_from_native_variables_and_legacy_is_architecture(self):
         for variables, expected in (({}, "architecture"), ({"deployment_profile": {"value": "lab"}}, "lab"),
+                                    ({"deployment_profile": {"value": "lab"}, "deploy_production_node_group": {"value": True}}, "lab"),
+                                    ({"deployment_profile": {"value": "lab"}, "deploy_production_node_group": {"value": False}}, "lab"),
                                     ({"deployment_profile": {"value": "architecture"}}, "architecture")):
             result = subprocess.CompletedProcess(["terraform"], 0, stdout=json.dumps({"variables": variables}))
-            with self.subTest(expected=expected), patch.object(preflight.subprocess, "run", return_value=result):
+            with self.subTest(variables=variables), patch.object(preflight.subprocess, "run", return_value=result):
                 self.assertEqual(preflight.reviewed_plan_settings(Path("reviewed.tfplan"))["name"], expected)
         for variables in ({"deployment_profile": {"value": None}}, {"deployment_profile": {"value": "free"}},
-                          {"deployment_profile": "lab"}, {"deployment_profile": {"value": "lab"}, "deploy_production_node_group": {"value": True}}):
+                          {"deployment_profile": "lab"}, {"deployment_profile": {"value": "lab"}, "mysql_multi_az": {"value": True}},
+                          {"deployment_profile": {"value": "lab"}, "deploy_production_node_group": {"value": "true"}}):
             result = subprocess.CompletedProcess(["terraform"], 0, stdout=json.dumps({"variables": variables}))
             with self.subTest(variables=variables), patch.object(preflight.subprocess, "run", return_value=result), self.assertRaises(ValueError):
                 preflight.reviewed_plan_settings(Path("reviewed.tfplan"))

@@ -53,9 +53,8 @@ def profile_settings(config):
     override = config.get("mysql_instance_class")
     if override is not None and (not isinstance(override, str) or re.fullmatch(r"db\.[a-z0-9]+\.[a-z0-9]+", override) is None):
         raise ValueError("mysql_instance_class must be a valid DB instance class or null")
-    if name == "lab" and (override not in (None, "db.t4g.micro") or config.get("mysql_multi_az", False)
-                          or config.get("deploy_production_node_group", False)):
-        raise ValueError("The lab profile requires db.t4g.micro, Single-AZ and no production workers")
+    if name == "lab" and (override not in (None, "db.t4g.micro") or config.get("mysql_multi_az", False)):
+        raise ValueError("The lab profile requires db.t4g.micro and Single-AZ")
     return dict(PROFILES[name], name=name, mysql_instance_class=override or PROFILES[name]["mysql_instance_class"])
 
 

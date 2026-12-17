@@ -1,3 +1,4 @@
+{{- if include "retail.deploymentEnabled" . }}
 apiVersion: v1
 kind: ResourceQuota
 metadata:
@@ -134,3 +135,4 @@ rules:
   - apiGroups: ["", apps, argoproj.io, autoscaling]
     resources: [pods, pods/log, services, events, deployments, replicasets, rollouts, horizontalpodautoscalers]
     verbs: [get, list, watch]
+{{- end }}

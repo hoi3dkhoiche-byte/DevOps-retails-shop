@@ -1,1 +1,4 @@
-{}
+deployment:
+  enabled: false
+production:
+  enabled: true

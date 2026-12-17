@@ -122,6 +122,20 @@ class TargetTests(unittest.TestCase):
         self.assert_error("invalid_metadata", "offline")
         self.assertEqual(self.commands, [])
 
+    def test_offline_validates_optional_production_switch(self):
+        for enabled in (True, False):
+            self.config["production"] = {"enabled": enabled}
+            self.write_config()
+            with self.subTest(enabled=enabled):
+                self.assertEqual(self.run_check("offline")["status"], "success")
+        for bad in (None, True, {}, {"enabled": "true"}, {"enabled": 1}):
+            self.config["production"] = bad
+            self.write_config()
+            self.commands.clear()
+            with self.subTest(bad=bad):
+                self.assert_error("invalid_metadata", "offline")
+                self.assertEqual(self.commands, [])
+
     def test_offline_rejects_wrong_or_credential_bearing_repository(self):
         self.config["sourceRepo"] = "https://user:private-token@github.com/hoi3dkhoiche-byte/DevOps-retails-shop.git"
         self.write_config()
@@ -179,6 +193,28 @@ class TargetTests(unittest.TestCase):
         for entry in (False, None, "lean", {"sensitive": True, "type": "string", "value": "lab"},
                       {"sensitive": False, "type": "bool", "value": "lab"}):
             self.outputs["deployment_profile"] = entry
+            self.write_outputs()
+            self.commands.clear()
+            with self.subTest(entry=entry):
+                self.assert_error("invalid_outputs")
+                self.assertEqual(self.commands, [])
+
+    def test_optional_production_workers_enabled_defaults_true_and_accepts_bool_or_native(self):
+        self.assertIs(self.run_check()["production_workers_enabled"], True)
+        for enabled in (True, False):
+            for entry in (enabled, {"sensitive": False, "type": "bool", "value": enabled}):
+                self.outputs["production_workers_enabled"] = entry
+                self.write_outputs()
+                self.receipt["outputs_sha256"] = self.checksum()
+                self.write_receipt()
+                with self.subTest(enabled=enabled, native=isinstance(entry, dict)):
+                    self.assertIs(self.run_check()["production_workers_enabled"], enabled)
+
+    def test_invalid_or_sensitive_production_workers_enabled_is_refused_before_aws(self):
+        for entry in (None, "true", 1, {"sensitive": True, "type": "bool", "value": True},
+                      {"sensitive": False, "type": "string", "value": "true"},
+                      {"sensitive": False, "type": "bool", "value": 1}):
+            self.outputs["production_workers_enabled"] = entry
             self.write_outputs()
             self.commands.clear()
             with self.subTest(entry=entry):

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the runtime image IDs of already-read dev pods; never contact a cluster."""
+"""Check the runtime image IDs of already-read service pods; never contact a cluster."""
 
 import json
 import re
@@ -16,10 +16,10 @@ def require(condition, message):
 
 def verify(payload):
     images = payload["images"]
-    require(set(images) == SERVICES, "Expected exactly five dev images")
+    require(set(images) == SERVICES, "Expected exactly five service images")
     results = payload["results"]
     require(len(results) == len(SERVICES) and {result["item"] for result in results} == SERVICES,
-            "Expected pod observations for all five dev services")
+            "Expected pod observations for all five services")
     counts = {}
     for result in results:
         service = result["item"]

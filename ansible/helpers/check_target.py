@@ -99,6 +99,9 @@ def offline(args):
     for key in ("deployment", "repositoryCredentials"):
         require(isinstance(config.get(key), dict) and type(config[key].get("enabled")) is bool,
                 "invalid_metadata", "GitOps feature switches must be explicit booleans")
+    if "production" in config:
+        require(isinstance(config["production"], dict) and type(config["production"].get("enabled")) is bool,
+                "invalid_metadata", "GitOps production switch must be an explicit boolean")
     require({"argo-cd", "external-secrets"} <= versions.keys(),
             "invalid_metadata", "GitOps must pin the Argo CD and External Secrets chart versions")
     safe_versions = {}
@@ -188,6 +191,18 @@ def output_deployment_profile(path):
     return profile
 
 
+def output_production_workers_enabled(path):
+    values = json_object(path.read_text(encoding="utf-8-sig"), "Terraform outputs")
+    enabled = values.get("production_workers_enabled", True)
+    if isinstance(enabled, dict):
+        require(enabled.get("sensitive") is False and enabled.get("type") == "bool",
+                "invalid_outputs", "Production workers flag must be non-sensitive boolean metadata")
+        enabled = enabled.get("value")
+    require(type(enabled) is bool,
+            "invalid_outputs", "Production workers flag must be a boolean")
+    return enabled
+
+
 def check(args):
     result = offline(args)
     if args.phase == "offline":
@@ -203,6 +218,7 @@ def check(args):
             "kube_target_required", "Cluster preflight requires an explicit kubeconfig and context")
     outputs = load_outputs(args.source_dir.resolve(), args.terraform_output)
     profile = output_deployment_profile(args.terraform_output)
+    prod_enabled = output_production_workers_enabled(args.terraform_output)
     require(outputs["account_id"] == expected, "wrong_account", "Terraform outputs belong to a different AWS account")
     receipt = verify_receipt(args, outputs)
     check_identity(expected)
@@ -218,7 +234,7 @@ def check(args):
             "endpoint_mismatch", "The live EKS API endpoint differs from Terraform outputs")
     result.update(cluster_endpoint=outputs["cluster_endpoint"], kube_context=args.kube_context,
                   kubeconfig=str(args.kubeconfig.resolve()), outputs_receipt_verified=receipt is not None,
-                  deployment_profile=profile)
+                  deployment_profile=profile, production_workers_enabled=prod_enabled)
     if receipt is not None:
         result.update(source_commit=receipt["source_commit"], terraform_run_id=receipt["run_id"],
                       terraform_run_attempt=receipt["run_attempt"])

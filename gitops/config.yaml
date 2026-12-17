@@ -1,6 +1,14 @@
 gitopsRepo: https://github.com/hoi3dkhoiche-byte/DevOps-retails-shop-gitops.git
 gitopsRevision: main
+deployment:
+  enabled: false
+deploymentProfile: architecture
+production:
+  enabled: true
 sourceRepo: https://github.com/hoi3dkhoiche-byte/DevOps-retails-shop.git
+repositoryCredentials:
+  enabled: false
+  urlPrefix: https://github.com/hoi3dkhoiche-byte/
 region: ap-southeast-1
 clusterName: retail-lab-eks
 vpcId: REPLACE_FROM_TERRAFORM

@@ -34,6 +34,20 @@ class DeploymentOutputTests(unittest.TestCase):
             with self.subTest(entry=entry), self.assertRaises(ValueError):
                 export_outputs.export(value)
 
+    def test_optional_production_workers_enabled_is_preserved_and_rejects_invalid_or_sensitive_values(self):
+        for enabled in (True, False):
+            value = outputs()
+            value["production_workers_enabled"] = {"sensitive": False, "type": "bool", "value": enabled}
+            self.assertEqual(export_outputs.export(value)["production_workers_enabled"], value["production_workers_enabled"])
+        for entry in ({"sensitive": True, "type": "bool", "value": True},
+                      {"sensitive": False, "type": "string", "value": "true"},
+                      {"sensitive": False, "type": "bool", "value": "true"},
+                      {"sensitive": False, "type": "bool", "value": 1}):
+            value = outputs()
+            value["production_workers_enabled"] = entry
+            with self.subTest(entry=entry), self.assertRaises(ValueError):
+                export_outputs.export(value)
+
     def test_optional_gateway_endpoint_is_exported_with_the_real_terraform_name(self):
         value = outputs()
         value["s3_gateway_endpoint_id"] = {"sensitive": False, "type": "string", "value": "vpce-0123456789abcdef0"}

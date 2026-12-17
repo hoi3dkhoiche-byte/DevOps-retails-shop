@@ -105,7 +105,7 @@ class BootstrapTests(unittest.TestCase):
         self.assertTrue(len(value) == 48, "Generated password must retain the intended length")
         for pattern in (r"[A-Z]", r"[a-z]", r"[0-9]", r"[^A-Za-z0-9]"):
             self.assertTrue(bool(re.search(pattern, value)), "A required password class is missing")
-        self.assertTrue(all(character not in value for character in ',:=/\\\" '), "Backend-reserved characters must be excluded")
+        self.assertTrue(all(character not in value for character in ',:=/\\\" $'), "Backend-reserved and env-expansion characters must be excluded")
 
     def test_first_platform_initialization_writes_current_credentials_without_exposing_them(self):
         for name, _ in bootstrap.PLATFORM.values():

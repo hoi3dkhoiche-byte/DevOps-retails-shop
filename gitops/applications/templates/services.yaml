@@ -1,3 +1,4 @@
+{{- if include "retail.deploymentEnabled" . }}
 {{- if .Values.release.enabled }}
 {{- $sha := required "CI release source_commit is required" .Values.release.source_commit }}
 {{- if not (regexMatch "^[0-9a-f]{40}$" $sha) }}{{ fail "source_commit must be an immutable commit SHA" }}{{ end }}
@@ -11,6 +12,8 @@ kind: Application
 metadata:
   name: retail-{{ $.Values.environment }}-{{ $service }}
   namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "10"
   labels:
     retail/environment: {{ $.Values.environment }}
 spec:
@@ -48,5 +51,6 @@ spec:
     automated: {selfHeal: true, prune: true}
     {{- end }}
     syncOptions: [RespectIgnoreDifferences=true]
+{{- end }}
 {{- end }}
 {{- end }}
