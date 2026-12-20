@@ -1,8 +1,0 @@
-platform: true
-deployment:
-  enabled: false
-production:
-  enabled: true
-roles: {}
-alerting:
-  enabled: false

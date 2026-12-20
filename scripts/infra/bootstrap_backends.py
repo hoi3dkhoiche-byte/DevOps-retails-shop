@@ -255,7 +255,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("operation", choices=("init-platform", "configure"))
     parser.add_argument("--terraform-output", type=Path)
-    parser.add_argument("--rds-ca", type=Path, default=Path("gitops/applications/files/rds-ca.pem"))
+    parser.add_argument("--rds-ca", type=Path, default=Path(__file__).resolve().parent / "rds-ca.pem")
     parser.add_argument("--arn-output", type=Path, default=Path(".ci-tools/platform-secret-arns.json"))
     parser.add_argument("--restore-scheduled-platform-secrets", action="store_true",
                         help="Explicitly cancel scheduled deletion of only the four fixed init-platform secrets before reuse")

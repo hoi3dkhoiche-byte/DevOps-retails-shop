@@ -61,7 +61,7 @@ def resources(outputs, name, timeout=DEFAULT_TIMEOUT, rotation=None):
         {"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": name, "namespace": "retail-ops"}, "data": {
             "bootstrap_backends.py": (ROOT / "scripts/infra/bootstrap_backends.py").read_text(encoding="utf-8"),
             "requirements.txt": (ROOT / "scripts/infra/requirements.txt").read_text(encoding="utf-8"),
-            "rds-ca.pem": (ROOT / "gitops/applications/files/rds-ca.pem").read_text(encoding="utf-8"),
+            "rds-ca.pem": (ROOT / "scripts/infra/rds-ca.pem").read_text(encoding="utf-8"),
             "terraform-output.json": json.dumps({key: output_value(outputs, key) for key in OUTPUT_KEYS if key in outputs}),
         }},
         {"apiVersion": "batch/v1", "kind": "Job", "metadata": {"name": name, "namespace": "retail-ops",

@@ -24,6 +24,5 @@ Hệ thống triển khai ứng dụng thương mại điện tử **Retail Stor
 ├── retail-store-sample-app/ # Mã nguồn và Helm chart của 5 microservices
 ├── infra/retail-lab/        # Mã nguồn Terraform, CloudFormation, IAM policy và bộ test mock
 ├── ansible/                 # Playbook khởi tạo secret, backend EKS Job, chuẩn bị GitOps và verify
-├── scripts/                 # Công cụ kiểm thử hạ tầng, preflight, teardown và phát hành GitOps
-└── gitops/                  # Bản mẫu cấu hình Helm/Argo CD đồng bộ với kho GitOps
+└── scripts/                 # Công cụ kiểm thử hạ tầng, preflight, teardown và phát hành GitOps
 ```
