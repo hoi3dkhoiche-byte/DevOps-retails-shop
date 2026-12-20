@@ -1,11 +1,7 @@
 # Retail Store Microservices trên Amazon EKS
 
-Đồ án môn **NT548.R12 — Công nghệ DevOps và Ứng dụng** (Trường Đại học Công nghệ Thông tin — ĐHQG TP.HCM).
-
 Hệ thống triển khai ứng dụng thương mại điện tử **Retail Store** gồm 5 microservices trên **Amazon EKS 1.36** tại `ap-southeast-1`, tự động hóa toàn bộ quy trình từ CI/CD, Infrastructure as Code, khởi tạo backend đến GitOps và giám sát.
 
-- **Sinh viên thực hiện:** Nguyễn Đức Mạnh (MSSV: 22520849)
-- **Giảng viên hướng dẫn:** ThS. Lê Anh Tuấn
 - **Kho GitOps liên kết:** [DevOps-retails-shop-gitops](https://github.com/hoi3dkhoiche-byte/DevOps-retails-shop-gitops)
 
 ## Kiến trúc hệ thống
