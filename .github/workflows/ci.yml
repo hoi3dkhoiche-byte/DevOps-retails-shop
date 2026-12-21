@@ -363,7 +363,7 @@ jobs:
       - name: Verify every downloaded archive before registry login
         run: python3 scripts/ci/images.py verify --directory dist/ci/images
       - name: Docker Hub login for trusted publication only
-        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3, verified
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v3, verified
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
