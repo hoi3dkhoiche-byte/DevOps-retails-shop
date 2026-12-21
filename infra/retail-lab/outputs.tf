@@ -1,22 +1,22 @@
-output "cluster_name" { value = aws_eks_cluster.retail.name }
+output "cluster_name" { value = module.eks.cluster_name }
 output "deployment_profile" { value = var.deployment_profile }
 output "production_workers_enabled" { value = local.production_workers }
-output "cluster_endpoint" { value = aws_eks_cluster.retail.endpoint }
-output "vpc_id" { value = aws_vpc.retail.id }
-output "s3_gateway_endpoint_id" { value = aws_vpc_endpoint.s3.id }
-output "public_subnet_ids" { value = aws_subnet.public[*].id }
-output "mysql_endpoint" { value = aws_db_instance.mysql.address }
-output "mysql_master_secret_arn" { value = aws_db_instance.mysql.master_user_secret[0].secret_arn }
-output "backend_endpoints" { value = aws_cloudformation_stack.managed_backends.outputs }
-output "workload_roles" { value = { for name, role in aws_iam_role.workload : name => role.arn } }
-output "node_security_group_id" { value = aws_security_group.nodes.id }
-output "orders_security_group_id" { value = aws_security_group.orders_pods.id }
-output "buckets" { value = { for name, bucket in aws_s3_bucket.data : name => bucket.id } }
-output "terraform_role_arn" { value = aws_iam_role.terraform.arn }
-output "certificate_arn" { value = try(aws_acm_certificate_validation.ui[0].certificate_arn, "") }
+output "cluster_endpoint" { value = module.eks.cluster_endpoint }
+output "vpc_id" { value = module.vpc.vpc_id }
+output "s3_gateway_endpoint_id" { value = module.vpc.s3_gateway_endpoint_id }
+output "public_subnet_ids" { value = module.vpc.public_subnet_ids }
+output "mysql_endpoint" { value = module.managed_backends.mysql_endpoint }
+output "mysql_master_secret_arn" { value = module.managed_backends.mysql_master_secret_arn }
+output "backend_endpoints" { value = module.managed_backends.backend_endpoints }
+output "workload_roles" { value = module.iam_irsa.workload_roles }
+output "node_security_group_id" { value = module.vpc.node_security_group_id }
+output "orders_security_group_id" { value = module.vpc.orders_security_group_id }
+output "buckets" { value = module.managed_backends.buckets }
+output "terraform_role_arn" { value = module.iam_irsa.terraform_role_arn }
+output "certificate_arn" { value = module.managed_backends.certificate_arn }
 output "account_id" { value = data.aws_caller_identity.current.account_id }
 output "admin_cidrs" { value = var.admin_cidrs }
 output "domain" { value = var.domain }
-output "application_secret_arns" { value = { for name, secret in aws_secretsmanager_secret.application : name => secret.arn } }
+output "application_secret_arns" { value = module.managed_backends.application_secret_arns }
 output "platform_secret_arns" { value = var.platform_secret_arns }
-output "monitoring_secret_arns" { value = { for name, secret in aws_secretsmanager_secret.monitoring : name => secret.arn } }
+output "monitoring_secret_arns" { value = module.managed_backends.monitoring_secret_arns }

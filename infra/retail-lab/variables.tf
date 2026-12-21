@@ -1,3 +1,43 @@
+variable "project_name" {
+  description = "Project prefix for tags, cluster naming, IAM roles, managed backends and S3 buckets."
+  type        = string
+  default     = "retail-lab"
+  nullable    = false
+  validation {
+    condition     = can(regex("^[a-z][a-z0-9-]{1,30}[a-z0-9]$", var.project_name))
+    error_message = "project_name must be lowercase letters, digits and hyphens."
+  }
+}
+
+variable "aws_region" {
+  description = "AWS region for the VPC, EKS cluster and managed backends."
+  type        = string
+  default     = "ap-southeast-1"
+  nullable    = false
+  validation {
+    condition     = can(regex("^[a-z]{2}-[a-z]+-[0-9]$", var.aws_region))
+    error_message = "aws_region must be a valid AWS region identifier (for example ap-southeast-1)."
+  }
+}
+
+variable "state_bucket" {
+  description = "Existing S3 bucket storing Terraform state; protected from accidental destruction."
+  type        = string
+  default     = "manhnguyen1131"
+  nullable    = false
+  validation {
+    condition     = can(regex("^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$", var.state_bucket)) && !strcontains(var.state_bucket, "..")
+    error_message = "state_bucket must be a valid S3 bucket name."
+  }
+}
+
+variable "github_oidc_subject" {
+  description = "Exact GitHub Actions OIDC subject permitted to assume the Terraform CI role."
+  type        = string
+  default     = "repo:hoi3dkhoiche-byte@233548395/DevOps-retails-shop@1433879689:ref:refs/heads/main"
+  nullable    = false
+}
+
 variable "admin_cidrs" {
   description = "Actual public IPv4 /32 addresses allowed to administer EKS and access the lab UI."
   type        = list(string)
@@ -46,10 +86,10 @@ variable "platform_secret_arns" {
   type        = object({ mq_admin = string, search_admin = string, redis_dev = string, redis_prod = string })
   validation {
     condition = alltrue([for arn in values(var.platform_secret_arns) :
-      can(regex("^arn:aws:secretsmanager:ap-southeast-1:${try(regex("^arn:aws:iam::([0-9]{12}):role/", var.admin_role_arn)[0], "INVALID")}:secret:[A-Za-z0-9/_+=.@-]+$", arn)) &&
+      can(regex("^arn:aws:secretsmanager:${var.aws_region}:${try(regex("^arn:aws:iam::([0-9]{12}):role/", var.admin_role_arn)[0], "INVALID")}:secret:[A-Za-z0-9/_+=.@-]+$", arn)) &&
       !can(regex("(?i)REPLACE|CHANGE_ME|YOUR_", arn))
     ])
-    error_message = "Platform secret ARNs must be non-placeholder Secrets Manager ARNs in the administration account and Singapore."
+    error_message = "Platform secret ARNs must be non-placeholder Secrets Manager ARNs in the administration account and configured AWS region."
   }
 }
 
@@ -124,14 +164,42 @@ variable "github_oidc_provider_arn" {
   }
 }
 
+# Operator supplies an explicit reviewed AWS infrastructure policy during bootstrap.
+# Application CI is never granted this role or an EKS Access Entry.
+variable "terraform_policy_arn" {
+  description = "Reviewed infrastructure policy attached to the dedicated GitHub Terraform role."
+  type        = string
+  validation {
+    condition = can(regex("^arn:aws:iam::[0-9]{12}:policy/[A-Za-z0-9+=,.@_/-]+$", var.terraform_policy_arn)) && !strcontains(lower(var.terraform_policy_arn), "replace") && try(
+      split(":", var.terraform_policy_arn)[4] == split(":", var.admin_role_arn)[4], false
+    )
+    error_message = "Use the reviewed customer-managed infrastructure policy ARN in the administration role's account, without placeholders."
+  }
+}
+
+variable "terraform_additional_policy_arns" {
+  description = "Additional reviewed infrastructure policy parts when the complete policy exceeds the IAM managed-policy size limit."
+  type        = set(string)
+  default     = []
+  validation {
+    condition = length(var.terraform_additional_policy_arns) <= 9 && !contains(var.terraform_additional_policy_arns, var.terraform_policy_arn) && alltrue([
+      for arn in var.terraform_additional_policy_arns :
+      can(regex("^arn:aws:iam::[0-9]{12}:policy/[A-Za-z0-9+=,.@_/-]+$", arn)) && !strcontains(lower(arn), "replace") && try(
+        split(":", arn)[4] == split(":", var.admin_role_arn)[4], false
+      )
+    ])
+    error_message = "Use at most nine distinct additional reviewed policy ARNs in the administration role's account; exclude the primary policy and placeholders."
+  }
+}
+
 locals {
   admin_blocked_ipv4_cidrs = [
     "0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16",
     "172.16.0.0/12", "192.0.0.0/24", "192.0.2.0/24", "192.88.99.0/24", "192.168.0.0/16",
     "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "224.0.0.0/4", "240.0.0.0/4",
   ]
-  name                 = "retail-lab-eks"
-  azs                  = ["ap-southeast-1a", "ap-southeast-1b", "ap-southeast-1c"]
+  name                 = "${var.project_name}-eks"
+  azs                  = ["${var.aws_region}a", "${var.aws_region}b", "${var.aws_region}c"]
   public_cidrs         = ["10.0.10.0/24", "10.0.20.0/24", "10.0.30.0/24"]
   app_cidrs            = ["10.0.40.0/22", "10.0.60.0/22", "10.0.80.0/22"]
   data_cidrs           = ["10.0.100.0/24", "10.0.110.0/24", "10.0.120.0/24"]

@@ -1,0 +1,5 @@
+# Partial S3 backend configuration (values match project.yaml).
+# Usage: terraform -chdir=infra/retail-lab init -backend-config=backend.hcl
+bucket = "manhnguyen1131"
+key    = "retail/lab/terraform.tfstate"
+region = "ap-southeast-1"

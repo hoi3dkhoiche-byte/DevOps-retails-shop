@@ -11,18 +11,15 @@ terraform {
     }
   }
   backend "s3" {
-    bucket       = "manhnguyen1131"
-    key          = "retail/lab/terraform.tfstate"
-    region       = "ap-southeast-1"
     encrypt      = true
     use_lockfile = true
   }
 }
 
 provider "aws" {
-  region = "ap-southeast-1"
+  region = var.aws_region
   default_tags {
-    tags = { Project = "retail-lab", ManagedBy = "terraform" }
+    tags = { Project = var.project_name, ManagedBy = "terraform" }
   }
 }
 

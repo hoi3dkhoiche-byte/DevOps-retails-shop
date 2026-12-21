@@ -1,46 +1,49 @@
 resource "aws_vpc" "retail" {
-  cidr_block           = "10.0.0.0/16"
+  cidr_block           = var.vpc_cidr
   enable_dns_support   = true
   enable_dns_hostnames = true
-  tags                 = { Name = "retail-lab" }
+  tags                 = { Name = var.project_name }
 }
 
 resource "aws_subnet" "public" {
-  count                   = 3
+  count                   = length(var.public_cidrs)
   vpc_id                  = aws_vpc.retail.id
-  availability_zone       = local.azs[count.index]
-  cidr_block              = local.public_cidrs[count.index]
+  availability_zone       = var.azs[count.index]
+  cidr_block              = var.public_cidrs[count.index]
   map_public_ip_on_launch = false
   tags                    = { Name = "retail-public-${count.index}", "kubernetes.io/role/elb" = "1" }
 }
 
 resource "aws_subnet" "app" {
-  count             = 3
+  count             = length(var.app_cidrs)
   vpc_id            = aws_vpc.retail.id
-  availability_zone = local.azs[count.index]
-  cidr_block        = local.app_cidrs[count.index]
+  availability_zone = var.azs[count.index]
+  cidr_block        = var.app_cidrs[count.index]
   tags              = { Name = "retail-app-${count.index}", "kubernetes.io/role/internal-elb" = "1" }
 }
 
 resource "aws_subnet" "data" {
-  count             = 3
+  count             = length(var.data_cidrs)
   vpc_id            = aws_vpc.retail.id
-  availability_zone = local.azs[count.index]
-  cidr_block        = local.data_cidrs[count.index]
+  availability_zone = var.azs[count.index]
+  cidr_block        = var.data_cidrs[count.index]
   tags              = { Name = "retail-data-${count.index}" }
 }
 
 resource "aws_internet_gateway" "retail" {
   vpc_id = aws_vpc.retail.id
 }
+
 resource "aws_eip" "nat" {
   domain = "vpc"
 }
+
 resource "aws_nat_gateway" "lab" {
   allocation_id = aws_eip.nat.id
   subnet_id     = aws_subnet.public[0].id
   depends_on    = [aws_internet_gateway.retail]
 }
+
 resource "aws_route_table" "public" {
   vpc_id = aws_vpc.retail.id
   route {
@@ -48,6 +51,7 @@ resource "aws_route_table" "public" {
     gateway_id = aws_internet_gateway.retail.id
   }
 }
+
 resource "aws_route_table" "app" {
   vpc_id = aws_vpc.retail.id
   route {
@@ -55,22 +59,26 @@ resource "aws_route_table" "app" {
     nat_gateway_id = aws_nat_gateway.lab.id
   }
 }
+
 # Data subnets intentionally have only the automatic VPC-local route.
 resource "aws_route_table" "data" {
   vpc_id = aws_vpc.retail.id
 }
+
 resource "aws_route_table_association" "public" {
-  count          = 3
+  count          = length(var.public_cidrs)
   subnet_id      = aws_subnet.public[count.index].id
   route_table_id = aws_route_table.public.id
 }
+
 resource "aws_route_table_association" "app" {
-  count          = 3
+  count          = length(var.app_cidrs)
   subnet_id      = aws_subnet.app[count.index].id
   route_table_id = aws_route_table.app.id
 }
+
 resource "aws_route_table_association" "data" {
-  count          = 3
+  count          = length(var.data_cidrs)
   subnet_id      = aws_subnet.data[count.index].id
   route_table_id = aws_route_table.data.id
 }
@@ -80,7 +88,7 @@ resource "aws_route_table_association" "data" {
 # policy also permits AWS-owned layer buckets needed by ECR image pulls.
 resource "aws_vpc_endpoint" "s3" {
   vpc_id            = aws_vpc.retail.id
-  service_name      = "com.amazonaws.ap-southeast-1.s3"
+  service_name      = "com.amazonaws.${var.aws_region}.s3"
   vpc_endpoint_type = "Gateway"
   route_table_ids   = [aws_route_table.app.id]
   tags              = { Name = "retail-s3" }
@@ -136,6 +144,6 @@ resource "aws_security_group" "mq" {
     from_port   = 443
     to_port     = 443
     protocol    = "tcp"
-    cidr_blocks = [local.app_cidrs[0]]
+    cidr_blocks = [var.app_cidrs[0]]
   }
 }
