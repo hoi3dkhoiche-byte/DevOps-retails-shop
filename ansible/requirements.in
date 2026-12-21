@@ -13,6 +13,6 @@ jmespath==1.1.0
 pycparser==3.12
 PyMySQL==1.2.3
 python-dateutil==2.9.0.post0
-s3transfer==0.19.3
+s3transfer==0.19.4
 six==1.17.0
 urllib3==2.8.0
