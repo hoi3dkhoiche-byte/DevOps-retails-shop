@@ -2,7 +2,7 @@
 ansible-core==2.21.6
 ansible-lint==26.10.1
 kubernetes==36.0.3
-PyYAML==6.0.3
+PyYAML==6.0.5
 # Keep the bootstrap runtime pins aligned with scripts/infra/requirements.txt.
 bcrypt==5.0.0
 boto3==1.43.121
