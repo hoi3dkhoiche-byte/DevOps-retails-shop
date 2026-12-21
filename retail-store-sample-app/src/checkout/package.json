@@ -71,7 +71,8 @@
     "@grpc/grpc-js": "1.14.5",
     "body-parser": "2.4.0",
     "multer": "2.5.0",
-    "proxy-addr": "2.0.8"
+    "proxy-addr": "2.0.8",
+    "cross-spawn": "7.1.2"
   },
   "jest": {
     "moduleFileExtensions": [
