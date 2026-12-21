@@ -1,6 +1,6 @@
 # Pin the same Go toolchain used by CI. Keep compilation on Amazon Linux so
 # CGO-backed SQLite uses a libc compatible with the final runtime image.
-FROM golang:1.26.10-bookworm@sha256:386f0cbb8fb3402ff5a15048c96731e6ff37142d31182f3b72306359a1f5e9b7 AS go-toolchain
+FROM golang:1.27.4-bookworm@sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34 AS go-toolchain
 
 # Build Stage
 FROM public.ecr.aws/amazonlinux/amazonlinux:2023 AS build-env
