@@ -93,7 +93,8 @@ class BootstrapGuardTests(unittest.TestCase):
         self.assertEqual(len(result["charts"]["argo-cd"]["values_files"]), 2)
         self.assertEqual(result["eso_sources"][0]["helm"]["valueFiles"],
                          ["$values/platform/external-secrets.yaml", "$values/profiles/lab/external-secrets.yaml"])
-        self.assertFalse({"loki", "alloy", "velero", "cluster-autoscaler"} & set(result["platform_applications"]))
+        self.assertTrue({"loki", "alloy"} <= set(result["platform_applications"]))
+        self.assertFalse({"velero", "cluster-autoscaler"} & set(result["platform_applications"]))
 
     def test_profile_mismatch_or_missing_lab_overlay_stops_bootstrap(self):
         with self.assertRaisesRegex(ValueError, "differs"):
