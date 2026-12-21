@@ -9,39 +9,44 @@ import subprocess
 import sys
 from urllib.parse import unquote
 
+_SCRIPTS_DIR = str(Path(__file__).resolve().parents[1])
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+import project_config
 from render_terraform_policy import boundary_checksum, delegated_role_names, render_boundary
 
-REGION = "ap-southeast-1"
+PROJECT = project_config.PROJECT
+REGION = project_config.AWS_REGION
+AZS = project_config.availability_zones(REGION)
 SERVICE_REGIONS = {"freetier": "us-east-1"}
 ADDONS = {"vpc_cni": "vpc-cni", "coredns": "coredns", "kube_proxy": "kube-proxy", "ebs_csi": "aws-ebs-csi-driver"}
 SEARCH_SERVICE_ROLES = {
     "AWSServiceRoleForAmazonOpenSearchService": "opensearchservice.amazonaws.com",
     "AWSServiceRoleForAmazonElasticsearchService": "es.amazonaws.com",
 }
-# Keep this tuple aligned with Search in infra/retail-lab/backends.tf.
+# Keep this tuple aligned with Search in infra/modules/managed-backends.
 SEARCH_ENGINE_VERSION = "OpenSearch_3.3"
 SEARCH_INSTANCE_TYPE = "r8g.medium.search"
 SEARCH_INSTANCE_COUNT = 1
 SEARCH_STORAGE_TYPE = "gp3"
 SEARCH_VOLUME_GIB = 50
-STATE_BUCKET = "manhnguyen1131"
-STATE_KEY = "retail/lab/terraform.tfstate"
+STATE_BUCKET = project_config.STATE_BUCKET
+STATE_KEY = project_config.STATE_KEY
 PLATFORM_SECRET_KEYS = {"mq_admin", "search_admin", "redis_dev", "redis_prod"}
 BLOCKED_ADMIN_CIDRS = (
     "0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16",
     "172.16.0.0/12", "192.0.0.0/24", "192.0.2.0/24", "192.88.99.0/24", "192.168.0.0/16",
     "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "224.0.0.0/4", "240.0.0.0/4",
 )
-WORKER_OFFERINGS = {"m6i.xlarge": {"ap-southeast-1a"},
-                    "m6i.large": {"ap-southeast-1a", "ap-southeast-1b", "ap-southeast-1c"}}
+WORKER_OFFERINGS = {"m6i.xlarge": {AZS[0]}, "m6i.large": set(AZS)}
 PROFILES = {
-    "lab": {"workers": {"m7i-flex.large": {"ap-southeast-1a", "ap-southeast-1b", "ap-southeast-1c"}},
+    "lab": {"workers": {"m7i-flex.large": set(AZS)},
             "mysql_instance_class": "db.t4g.micro", "mysql_storage_gib": 20,
             "mq_instance_type": "mq.m7g.medium", "mq_mode": "SINGLE_INSTANCE",
-            "mq_zones": {"ap-southeast-1a"}, "search_volume_gib": 10},
+            "mq_zones": {AZS[0]}, "search_volume_gib": 10},
     "architecture": {"workers": WORKER_OFFERINGS, "mysql_instance_class": "db.t4g.small",
                      "mysql_storage_gib": 30, "mq_instance_type": "mq.m7g.large", "mq_mode": "CLUSTER_MULTI_AZ",
-                     "mq_zones": {"ap-southeast-1a", "ap-southeast-1b", "ap-southeast-1c"}, "search_volume_gib": 50},
+                     "mq_zones": set(AZS), "search_volume_gib": 50},
 }
 TERRAFORM_ROOT = Path(__file__).resolve().parents[2] / "infra/retail-lab"
 
@@ -176,7 +181,7 @@ def validate_inputs(config):
     if not isinstance(policy, str) or re.fullmatch(r"arn:aws:iam::" + account + r":policy/[A-Za-z0-9+=,.@_/-]+", policy) is None:
         raise ValueError("Terraform policy ARN must belong to the administration account")
     additional = config.get("terraform_additional_policy_arns", [])
-    expected_boundary = "arn:aws:iam::" + account + ":policy/retail-lab-workload-boundary"
+    expected_boundary = f"arn:aws:iam::{account}:policy/{PROJECT}-workload-boundary"
     if config.get("terraform_workload_boundary_arn") != expected_boundary:
         raise ValueError("Supply the fixed admin-owned terraform_workload_boundary_arn in this account")
     if (not isinstance(additional, list) or len(additional) > 9
@@ -249,7 +254,7 @@ def check_worker_offerings(settings=None):
     workers = (settings or PROFILES["architecture"])["workers"]
     result = aws("ec2", "describe-instance-type-offerings", "--location-type", "availability-zone",
                  "--filters", "Name=instance-type,Values=" + ",".join(sorted(workers)),
-                 "Name=location,Values=ap-southeast-1a,ap-southeast-1b,ap-southeast-1c")
+                 "Name=location,Values=" + ",".join(AZS))
     available = {(item.get("InstanceType"), item.get("Location")) for item in result.get("InstanceTypeOfferings", [])
                  if item.get("LocationType") == "availability-zone"}
     missing = sorted(instance + " in " + zone for instance, zones in workers.items()
@@ -501,8 +506,8 @@ def main():
         if kind == "FREE":
             check_free_worker_types(settings)
             check_worker_offerings(settings)
-        config = {"admin_role_arn": "arn:aws:iam::" + account + ":role/retail-lab-terraform",
-                  "terraform_workload_boundary_arn": "arn:aws:iam::" + account + ":policy/retail-lab-workload-boundary"}
+        config = {"admin_role_arn": f"arn:aws:iam::{account}:role/{PROJECT}-terraform",
+                  "terraform_workload_boundary_arn": f"arn:aws:iam::{account}:policy/{PROJECT}-workload-boundary"}
         check_workload_boundary(config)
         check_existing_role_boundaries(config)
         print("Reviewed account, profile account-plan eligibility and live admin-owned workload boundary passed before saved-plan apply.")

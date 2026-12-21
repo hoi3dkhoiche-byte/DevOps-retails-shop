@@ -18,11 +18,18 @@ import urllib.error
 import urllib.request
 from urllib.parse import quote
 
+_SCRIPTS_DIR = str(Path(__file__).resolve().parents[1])
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+import project_config
+
 from bootstrap_backends import output_value
 import run_bootstrap as runner
 
-REGION = "ap-southeast-1"
-SERVICES = ("ui", "catalog", "carts", "checkout", "orders")
+PROJECT = project_config.PROJECT
+REGION = project_config.AWS_REGION
+CLUSTER_NAME = project_config.CLUSTER_NAME
+SERVICES = tuple("carts" if name == "cart" else name for name in project_config.SERVICES)
 MAX_ARCHIVE = 64 * 1024 * 1024
 
 
@@ -63,7 +70,7 @@ class Target:
         root = Path(__file__).resolve().parents[2]
         receipt = command([sys.executable, str(root / "ansible/helpers/check_target.py"), "--phase", "cluster",
             "--source-dir", str(root), "--gitops-dir", str(gitops_dir or root / ".ci-tools/gitops-publish"),
-            "--region", REGION, "--cluster-name", "retail-lab-eks", "--account-id", account,
+            "--region", REGION, "--cluster-name", CLUSTER_NAME, "--account-id", account,
             "--terraform-output", str(outputs), "--terraform-metadata", str(metadata or Path(outputs).parent / "metadata.json"),
             "--kube-context", context, "--kubeconfig", self.kubeconfig])
         require(receipt.get("outputs_receipt_verified") is True and receipt.get("account_id") == account,
@@ -72,8 +79,8 @@ class Target:
         self.metadata = {key: output_value(raw, key) for key in ("buckets", "vpc_id") if key in raw}
         identity = aws("sts", "get-caller-identity")
         require(identity.get("Account") == account, "wrong_account", "The AWS session belongs to another account")
-        cluster = aws("eks", "describe-cluster", "--name", "retail-lab-eks").get("cluster", {})
-        require(cluster.get("arn") == f"arn:aws:eks:{REGION}:{account}:cluster/retail-lab-eks"
+        cluster = aws("eks", "describe-cluster", "--name", CLUSTER_NAME).get("cluster", {})
+        require(cluster.get("arn") == f"arn:aws:eks:{REGION}:{account}:cluster/{CLUSTER_NAME}"
                 and cluster.get("status") == "ACTIVE" and cluster.get("version") == "1.36"
                 and cluster.get("endpoint") == self.outputs["cluster_endpoint"],
                 "wrong_cluster", "The live EKS cluster differs from the reviewed outputs")
@@ -185,7 +192,7 @@ def configmap_digest(document):
 
 def backup_archive(target, backup, include_configmaps=False):
     bucket = target.metadata.get("buckets", {}).get("backup")
-    require(bucket == f"retail-lab-{target.account}-backup", "wrong_bucket", "Expected the account-scoped backup bucket from Terraform outputs")
+    require(bucket == f"{PROJECT}-{target.account}-backup", "wrong_bucket", "Expected the account-scoped backup bucket from Terraform outputs")
     name = backup["metadata"]["name"]
     require(re.fullmatch(r"[a-z0-9][a-z0-9.-]{0,251}", name) is not None, "invalid_backup", "Invalid backup identity")
     key = f"velero/backups/{name}/{name}.tar.gz"
@@ -206,7 +213,7 @@ def backup_archive(target, backup, include_configmaps=False):
 def snapshot_evidence(rds, redis, max_age_hours, now=None, account=None):
     require(rds, "missing_rds_backup", "No automated RDS snapshot is available")
     database = max(rds, key=lambda item: timestamp(item.get("SnapshotCreateTime")))
-    require(database.get("DBInstanceIdentifier") == "retail-lab-mysql" and database.get("Status") == "available"
+    require(database.get("DBInstanceIdentifier") == f"{PROJECT}-mysql" and database.get("Status") == "available"
             and database.get("Encrypted") is True, "invalid_rds_backup", "RDS snapshot source/status/encryption is invalid")
     recent(database["SnapshotCreateTime"], max_age_hours, now)
     require(redis, "missing_redis_backup", "No automated Redis snapshot is available")
@@ -217,8 +224,8 @@ def snapshot_evidence(rds, redis, max_age_hours, now=None, account=None):
     except (ValueError, KeyError) as error:
         raise OpsError("invalid_redis_backup", "Redis snapshot has no node timestamp") from error
     require(cache.get("SnapshotStatus") == "available" and cache.get("SnapshotSource") == "automated"
-            and (cache.get("ReplicationGroupId") == "retail-lab-redis"
-                 or str(cache.get("CacheClusterId", "")).startswith("retail-lab-redis-")),
+            and (cache.get("ReplicationGroupId") == f"{PROJECT}-redis"
+                 or str(cache.get("CacheClusterId", "")).startswith(f"{PROJECT}-redis-")),
             "invalid_redis_backup", "Redis snapshot source/status is invalid")
     recent(cache_time(cache).isoformat(), max_age_hours, now)
     if account:
@@ -303,11 +310,11 @@ def accept(target, max_age_hours=36, require_alerting=False, send_test_alert=Fal
     backups = target.kube(["get", "backups.velero.io", "-o", "json"], "velero").get("items", [])
     backup = latest_velero(backups, max_age_hours)
     archive = backup_archive(target, backup)
-    rds = aws("rds", "describe-db-snapshots", "--db-instance-identifier", "retail-lab-mysql", "--snapshot-type", "automated").get("DBSnapshots", [])
-    redis = aws("elasticache", "describe-snapshots", "--replication-group-id", "retail-lab-redis", "--snapshot-source", "automated").get("Snapshots", [])
+    rds = aws("rds", "describe-db-snapshots", "--db-instance-identifier", f"{PROJECT}-mysql", "--snapshot-type", "automated").get("DBSnapshots", [])
+    redis = aws("elasticache", "describe-snapshots", "--replication-group-id", f"{PROJECT}-redis", "--snapshot-source", "automated").get("Snapshots", [])
     snapshots = snapshot_evidence(rds, redis, max_age_hours, account=target.account)
     return {"schema_version": 1, "operation": "operations_acceptance", "account_id": target.account,
-            "cluster_name": "retail-lab-eks", "status": "notification_pending" if send_test_alert else "success",
+            "cluster_name": CLUSTER_NAME, "status": "notification_pending" if send_test_alert else "success",
             "checked_at": datetime.now(timezone.utc).isoformat(), "scrape_targets": scrapes,
             "healthy_dev_samples": query_samples,
             "alert_receiver_configured": configured, "notification_delivery": "operator_receipt_required" if send_test_alert else "not_tested",

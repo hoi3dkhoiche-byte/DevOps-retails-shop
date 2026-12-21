@@ -14,6 +14,11 @@ from urllib.parse import urlsplit
 import uuid
 from bootstrap_backends import output_value
 
+_SCRIPTS_DIR = str(Path(__file__).resolve().parents[1])
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+import project_config
+
 ROOT = Path(__file__).resolve().parents[2]
 IMAGE = "python:3.12-alpine@sha256:5789aa194f757888f41fa3d48e14b6feaa1b57c0af0b56fcb1372d6474d3bff0"
 DEPENDENCY_INSTALL_COMMAND = (
@@ -21,7 +26,9 @@ DEPENDENCY_INSTALL_COMMAND = (
     "--target /tmp/dependencies -r /config/requirements.txt >/tmp/pip-install.log 2>&1 "
     "|| { echo 'Dependency installation failed'; exit 1; }"
 )
-REGION = "ap-southeast-1"
+PROJECT = project_config.PROJECT
+REGION = project_config.AWS_REGION
+CLUSTER_NAME = project_config.CLUSTER_NAME
 NAMESPACE = "retail-ops"
 DEFAULT_TIMEOUT = 900
 OUTPUT_KEYS = ("account_id", "cluster_name", "cluster_endpoint", "workload_roles", "mysql_endpoint",
@@ -75,7 +82,7 @@ def resources(outputs, name, timeout=DEFAULT_TIMEOUT, rotation=None):
                     "command": ["sh", "-ec"], "args": [
                         DEPENDENCY_INSTALL_COMMAND + "; "
                         "python /config/bootstrap_backends.py configure --terraform-output /config/terraform-output.json --rds-ca /config/rds-ca.pem"],
-                    "env": [{"name": "PYTHONPATH", "value": "/tmp/dependencies"}, {"name": "AWS_REGION", "value": "ap-southeast-1"}, {"name": "AWS_STS_REGIONAL_ENDPOINTS", "value": "regional"}],
+                    "env": [{"name": "PYTHONPATH", "value": "/tmp/dependencies"}, {"name": "AWS_REGION", "value": REGION}, {"name": "AWS_STS_REGIONAL_ENDPOINTS", "value": "regional"}],
                     "resources": {"requests": {"cpu": "100m", "memory": "128Mi"}, "limits": {"cpu": "500m", "memory": "512Mi"}},
                     "securityContext": {"allowPrivilegeEscalation": False, "readOnlyRootFilesystem": True, "capabilities": {"drop": ["ALL"]}},
                     "volumeMounts": [{"name": "config", "mountPath": "/config", "readOnly": True}, {"name": "tmp", "mountPath": "/tmp"}]}],
@@ -88,6 +95,8 @@ def resources(outputs, name, timeout=DEFAULT_TIMEOUT, rotation=None):
         config = next(item for item in manifest['items'] if item['kind'] == 'ConfigMap')
         for filename in ('rotate_credentials.py', 'run_bootstrap.py'):
             config['data'][filename] = (ROOT / 'scripts/infra' / filename).read_text(encoding='utf-8')
+        config['data']['project_config.py'] = (ROOT / 'scripts/project_config.py').read_text(encoding='utf-8')
+        config['data']['project.yaml'] = (ROOT / 'project.yaml').read_text(encoding='utf-8')
         job = next(item for item in manifest['items'] if item['kind'] == 'Job')
         job['metadata']['labels']['retail.aws/operation'] = 'credential-rotation'
         container = job['spec']['template']['spec']['containers'][0]
@@ -141,7 +150,7 @@ def validate_outputs(original):
     account = result["account_id"]
     require(isinstance(account, str) and re.fullmatch(r"[0-9]{12}", account) is not None
             and account not in {"000000000000", "123456789012"}, "Supply the actual AWS account ID")
-    require(result["cluster_name"] == "retail-lab-eks", "Unexpected Terraform cluster name")
+    require(result["cluster_name"] == CLUSTER_NAME, "Unexpected Terraform cluster name")
     endpoint = result["cluster_endpoint"]
     require(isinstance(endpoint, str), "Invalid EKS API endpoint")
     parsed = urlsplit(endpoint)
@@ -151,7 +160,7 @@ def validate_outputs(original):
             "EKS API endpoint must be the configured regional HTTPS endpoint")
     roles = result["workload_roles"]
     require(isinstance(roles, dict) and isinstance(roles.get("bootstrap"), str)
-            and re.fullmatch(r"arn:aws:iam::" + account + r":role/retail-lab-bootstrap", roles["bootstrap"]) is not None,
+            and re.fullmatch(r"arn:aws:iam::" + account + r":role/" + re.escape(PROJECT) + r"-bootstrap", roles["bootstrap"]) is not None,
             "Backend bootstrap role must match this account and lab")
     result["workload_roles"] = {"bootstrap": roles["bootstrap"]}
 
@@ -448,7 +457,7 @@ def write_report(path, report):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--terraform-output", type=Path, required=True)
-    parser.add_argument("--context", required=True, help="Explicit kubectl context for retail-lab-eks")
+    parser.add_argument("--context", required=True, help=f"Explicit kubectl context for {CLUSTER_NAME}")
     parser.add_argument("--kubeconfig", type=Path, help="Explicit kubeconfig path; the user's default is never modified")
     parser.add_argument("--report", type=Path, help="Write a non-secret JSON operation report for automation")
     parser.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT, help="Job deadline in seconds, 30 through 3600")

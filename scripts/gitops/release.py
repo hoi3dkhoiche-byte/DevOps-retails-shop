@@ -16,11 +16,15 @@ import urllib.parse
 import urllib.request
 import zipfile
 
-SOURCE_REPO = "hoi3dkhoiche-byte/DevOps-retails-shop"
-GITOPS_REPO = "hoi3dkhoiche-byte/DevOps-retails-shop-gitops"
+_SCRIPTS_DIR = str(Path(__file__).resolve().parents[1])
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+import project_config
+
+SOURCE_REPO = project_config.SOURCE_REPO
+GITOPS_REPO = project_config.GITOPS_REPO
 PROFILE = "mysql-redis-opensearch"
-SERVICES = {name: "docker.io/hmannnguye/devops-retails-shop" + ("" if name == "ui" else "-" + name)
-            for name in ("ui", "catalog", "cart", "checkout", "orders")}
+SERVICES = project_config.service_repositories()
 COMMIT = re.compile(r"[0-9a-f]{40}\Z")
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}\Z")
 POSITIVE = re.compile(r"[1-9][0-9]*\Z")

@@ -59,10 +59,11 @@ def plan_drill(target, kind, operation_id, source_backup):
             "source_backup": source_backup, "created_at": datetime.now(timezone.utc).isoformat(),
             "active_endpoints_changed": False}
     if kind == "rds":
-        source = ops.aws("rds", "describe-db-instances", "--db-instance-identifier", "retail-lab-mysql").get("DBInstances", [])
+        mysql_id = f"{ops.PROJECT}-mysql"
+        source = ops.aws("rds", "describe-db-instances", "--db-instance-identifier", mysql_id).get("DBInstances", [])
         ops.require(len(source) == 1, "missing_source", "Expected exactly the active lab database")
         database = source[0]
-        own_arn(database.get("DBInstanceArn"), target.account, "rds", "db:retail-lab-mysql")
+        own_arn(database.get("DBInstanceArn"), target.account, "rds", "db:" + mysql_id)
         ops.require(database.get("Endpoint", {}).get("Address") == target.outputs["mysql_endpoint"]
                     and database.get("PubliclyAccessible") is False and database.get("StorageEncrypted") is True
                     and database.get("Engine") == "mysql", "wrong_source", "Active RDS identity/encryption/network differs from Terraform outputs")
@@ -70,7 +71,7 @@ def plan_drill(target, kind, operation_id, source_backup):
         ops.require(len(snapshots) == 1, "invalid_snapshot", "Expected one selected RDS snapshot")
         snapshot = snapshots[0]
         own_arn(snapshot.get("DBSnapshotArn"), target.account, "rds", "snapshot:")
-        ops.require(snapshot.get("DBInstanceIdentifier") == "retail-lab-mysql" and snapshot.get("Status") == "available"
+        ops.require(snapshot.get("DBInstanceIdentifier") == mysql_id and snapshot.get("Status") == "available"
                     and snapshot.get("Engine") == "mysql" and snapshot.get("Encrypted") is True,
                     "invalid_snapshot", "RDS snapshot is not an available encrypted snapshot of the lab database")
         group = database["DBSubnetGroup"]
@@ -81,13 +82,14 @@ def plan_drill(target, kind, operation_id, source_backup):
         ops.require(any(item.get("ParameterName") == "require_secure_transport" and str(item.get("ParameterValue", "")).upper() in {"ON", "1", "TRUE"}
                         for item in parameters), "insecure_parameters", "The source parameter group must require secure MySQL transport")
         plan.update(source_arn=snapshot["DBSnapshotArn"], source_created_at=snapshot["SnapshotCreateTime"],
-                    source_resource="retail-lab-mysql", vpc_id=group["VpcId"], subnet_group=group["DBSubnetGroupName"],
+                    source_resource=mysql_id, vpc_id=group["VpcId"], subnet_group=group["DBSubnetGroupName"],
                     instance_class=database["DBInstanceClass"], parameter_group=parameter_group)
     elif kind == "redis":
-        source = ops.aws("elasticache", "describe-replication-groups", "--replication-group-id", "retail-lab-redis").get("ReplicationGroups", [])
+        redis_id = f"{ops.PROJECT}-redis"
+        source = ops.aws("elasticache", "describe-replication-groups", "--replication-group-id", redis_id).get("ReplicationGroups", [])
         ops.require(len(source) == 1, "missing_source", "Expected the active lab Redis replication group")
         cache = source[0]
-        own_arn(cache.get("ARN"), target.account, "elasticache", "replicationgroup:retail-lab-redis")
+        own_arn(cache.get("ARN"), target.account, "elasticache", "replicationgroup:" + redis_id)
         ops.require(cache.get("Status") == "available" and cache.get("TransitEncryptionEnabled") is True
                     and cache.get("AtRestEncryptionEnabled") is True and cache.get("UserGroupIds") == ["retail-checkout"]
                     and cache.get("NodeGroups", [{}])[0].get("PrimaryEndpoint", {}).get("Address")
@@ -105,11 +107,11 @@ def plan_drill(target, kind, operation_id, source_backup):
         snapshot = snapshots[0]
         own_arn(snapshot.get("ARN"), target.account, "elasticache", "snapshot:")
         ops.require(snapshot.get("SnapshotStatus") == "available" and snapshot.get("Engine") == "redis"
-                    and (snapshot.get("ReplicationGroupId") == "retail-lab-redis" or snapshot.get("CacheClusterId") == members[0]),
+                    and (snapshot.get("ReplicationGroupId") == redis_id or snapshot.get("CacheClusterId") == members[0]),
                     "invalid_snapshot", "Redis snapshot does not belong to the reviewed lab cache")
         node_times = [ops.timestamp(item["SnapshotCreateTime"]) for item in snapshot.get("NodeSnapshots", [])]
         ops.require(node_times, "invalid_snapshot", "Redis snapshot has no immutable source timestamp")
-        plan.update(source_arn=snapshot["ARN"], source_resource="retail-lab-redis", vpc_id=groups[0]["VpcId"],
+        plan.update(source_arn=snapshot["ARN"], source_resource=redis_id, vpc_id=groups[0]["VpcId"],
                     subnet_group=cluster["CacheSubnetGroupName"], instance_class=cluster["CacheNodeType"],
                     engine_version=cluster["EngineVersion"], user_groups=cache["UserGroupIds"],
                     source_created_at=max(node_times).isoformat())
@@ -143,7 +145,7 @@ def validate_plan(plan, target, approved_hash, cleanup=False):
 
 
 def tags(plan):
-    return [{"Key": "Project", "Value": "retail-lab"}, {"Key": "RetailDrill", "Value": plan["operation_id"]},
+    return [{"Key": "Project", "Value": ops.PROJECT}, {"Key": "RetailDrill", "Value": plan["operation_id"]},
             {"Key": "RetailPlan", "Value": plan["plan_sha256"]}]
 
 

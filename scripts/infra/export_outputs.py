@@ -6,7 +6,17 @@ import json
 import os
 from pathlib import Path
 import re
+import sys
 from urllib.parse import urlsplit
+
+_SCRIPTS_DIR = str(Path(__file__).resolve().parents[1])
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+import project_config
+
+CLUSTER_NAME = project_config.CLUSTER_NAME
+REGION = project_config.AWS_REGION
+SOURCE_REPO = project_config.SOURCE_REPO
 
 
 REQUIRED = {
@@ -55,7 +65,7 @@ def export(values):
     account = result["account_id"]["value"]
     require(isinstance(account, str) and re.fullmatch(r"[0-9]{12}", account) is not None,
             "Invalid deployment account ID")
-    require(result["cluster_name"]["value"] == "retail-lab-eks", "Unexpected deployment cluster")
+    require(result["cluster_name"]["value"] == CLUSTER_NAME, "Unexpected deployment cluster")
     if "deployment_profile" in result:
         profile = result["deployment_profile"]
         require(profile["type"] == "string" and isinstance(profile["value"], str)
@@ -67,7 +77,7 @@ def export(values):
     endpoint = urlsplit(result["cluster_endpoint"]["value"])
     require(endpoint.scheme == "https" and endpoint.hostname is not None and endpoint.path in ("", "/")
             and not endpoint.query and not endpoint.fragment
-            and re.fullmatch(r"[A-Za-z0-9.-]+\.ap-southeast-1\.eks\.amazonaws\.com", endpoint.hostname) is not None,
+            and re.fullmatch(r"[A-Za-z0-9.-]+\." + re.escape(REGION) + r"\.eks\.amazonaws\.com", endpoint.hostname) is not None,
             "Unexpected EKS API endpoint")
     return result
 
@@ -95,7 +105,7 @@ def main():
         require(re.fullmatch(r"[0-9a-f]{40}", commit) is not None
                 and re.fullmatch(r"[1-9][0-9]*", run) is not None
                 and re.fullmatch(r"[1-9][0-9]*", attempt) is not None, "Missing trusted workflow identity")
-        metadata = {"schema_version": 1, "repository": "hoi3dkhoiche-byte/DevOps-retails-shop",
+        metadata = {"schema_version": 1, "repository": SOURCE_REPO,
                     "source_commit": commit, "run_id": run, "run_attempt": attempt,
                     "aws_account_id": result["account_id"]["value"],
                     "outputs_sha256": hashlib.sha256(contents.encode("utf-8")).hexdigest()}

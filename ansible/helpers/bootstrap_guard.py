@@ -13,8 +13,13 @@ import sys
 
 import yaml
 
-GITOPS_REPO = "https://github.com/hoi3dkhoiche-byte/DevOps-retails-shop-gitops.git"
-SOURCE_REPO = "https://github.com/hoi3dkhoiche-byte/DevOps-retails-shop.git"
+_SCRIPTS_DIR = str(Path(__file__).resolve().parents[2] / "scripts")
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+import project_config as _project_config
+
+GITOPS_REPO = f"https://github.com/{_project_config.GITOPS_REPO}.git"
+SOURCE_REPO = f"https://github.com/{_project_config.SOURCE_REPO}.git"
 
 
 def require(condition: bool, message: str) -> None:

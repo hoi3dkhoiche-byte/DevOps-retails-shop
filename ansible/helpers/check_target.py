@@ -12,10 +12,15 @@ from urllib.parse import urlsplit
 
 import yaml
 
-REGION = "ap-southeast-1"
-CLUSTER = "retail-lab-eks"
-SOURCE_REPOSITORY = "hoi3dkhoiche-byte/DevOps-retails-shop"
-GITOPS_REPOSITORY = "hoi3dkhoiche-byte/DevOps-retails-shop-gitops"
+_SCRIPTS_DIR = str(Path(__file__).resolve().parents[2] / "scripts")
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+import project_config as _project_config
+
+REGION = _project_config.AWS_REGION
+CLUSTER = _project_config.CLUSTER_NAME
+SOURCE_REPOSITORY = _project_config.SOURCE_REPO
+GITOPS_REPOSITORY = _project_config.GITOPS_REPO
 
 
 class TargetError(RuntimeError):
