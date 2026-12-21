@@ -30,11 +30,14 @@ jobs:
     timeout-minutes: 5
     outputs:
       enabled: ${{ steps.configuration.outputs.enabled }}
+      auth_mode: ${{ steps.configuration.outputs.auth_mode }}
     steps:
       - name: Report GitOps setup without exposing token values
         id: configuration
         env:
           GITOPS_ENABLED: ${{ vars.GITOPS_ENABLED }}
+          HAS_GITOPS_APP_ID: ${{ vars.GITOPS_APP_ID != '' }}
+          HAS_GITOPS_APP_KEY: ${{ secrets.GITOPS_APP_PRIVATE_KEY != '' }}
           HAS_GITOPS_TOKEN: ${{ secrets.GITOPS_TOKEN != '' }}
         shell: bash
         run: |
@@ -47,17 +50,31 @@ jobs:
           fi
           if [[ "$GITOPS_ENABLED" != 'true' ]]; then
             echo 'enabled=false' >> "$GITHUB_OUTPUT"
-            echo 'GitOps image PR automation is disabled. Set source repository Variable GITOPS_ENABLED=true and Secret GITOPS_TOKEN to enable it. Application CI and Docker Hub publication are separate.' >> "$GITHUB_STEP_SUMMARY"
+            echo 'auth_mode=disabled' >> "$GITHUB_OUTPUT"
+            echo 'GitOps image PR automation is disabled. Set Variable GITOPS_ENABLED=true and configure GitHub App (Variable GITOPS_APP_ID + Secret GITOPS_APP_PRIVATE_KEY, preferred) or legacy Secret GITOPS_TOKEN to enable it. Application CI and Docker Hub publication are separate.' >> "$GITHUB_STEP_SUMMARY"
             echo '::notice::GitOps PR automation disabled; see the configuration summary.'
             exit 0
           fi
-          if [[ "$HAS_GITOPS_TOKEN" != 'true' ]]; then
-            echo 'GitOps is enabled but source repository Secret GITOPS_TOKEN is missing. Use a token scoped to the GitOps repository with Contents and Pull requests read/write.' >> "$GITHUB_STEP_SUMMARY"
-            echo '::error::GITOPS_ENABLED=true requires source repository Secret GITOPS_TOKEN.'
+          if [[ "$HAS_GITOPS_APP_ID" == 'true' && "$HAS_GITOPS_APP_KEY" == 'true' ]]; then
+            echo 'enabled=true' >> "$GITHUB_OUTPUT"
+            echo 'auth_mode=github-app' >> "$GITHUB_OUTPUT"
+            echo 'Authentication mode: **GitHub App** (short-lived installation token scoped strictly to `hoi3dkhoiche-byte/DevOps-retails-shop-gitops`). Production still requires a manually selected, accepted dev release; no AWS apply is triggered.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [[ "$HAS_GITOPS_APP_ID" == 'true' || "$HAS_GITOPS_APP_KEY" == 'true' ]]; then
+            echo 'Incomplete GitHub App configuration: both Variable GITOPS_APP_ID and Secret GITOPS_APP_PRIVATE_KEY must be set together.' >> "$GITHUB_STEP_SUMMARY"
+            echo '::error::Set both Variable GITOPS_APP_ID and Secret GITOPS_APP_PRIVATE_KEY for GitHub App authentication.'
             exit 1
           fi
-          echo 'enabled=true' >> "$GITHUB_OUTPUT"
-          echo 'Enable flag and token are present. The PR step will verify repository access. Production still requires a manually selected, accepted dev release; no AWS apply is triggered.' >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$HAS_GITOPS_TOKEN" == 'true' ]]; then
+            echo 'enabled=true' >> "$GITHUB_OUTPUT"
+            echo 'auth_mode=pat' >> "$GITHUB_OUTPUT"
+            echo 'Authentication mode: **legacy GITOPS_TOKEN PAT** (fallback). Consider migrating to GitHub App authentication (`GITOPS_APP_ID` + `GITOPS_APP_PRIVATE_KEY`). Production still requires a manually selected, accepted dev release; no AWS apply is triggered.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo 'GitOps is enabled but no credentials are configured. Set Variable GITOPS_APP_ID + Secret GITOPS_APP_PRIVATE_KEY (preferred) or legacy Secret GITOPS_TOKEN scoped to DevOps-retails-shop-gitops with Contents and Pull requests read/write.' >> "$GITHUB_STEP_SUMMARY"
+          echo '::error::GITOPS_ENABLED=true requires GitHub App credentials (GITOPS_APP_ID + GITOPS_APP_PRIVATE_KEY) or Secret GITOPS_TOKEN.'
+          exit 1
 
   dev-pr:
     needs: configuration
@@ -77,10 +94,19 @@ jobs:
         with:
           ref: main
           persist-credentials: false
+      - name: Mint short-lived GitHub App token for GitOps repository
+        id: app-token
+        if: needs.configuration.outputs.auth_mode == 'github-app'
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
+        with:
+          app-id: ${{ vars.GITOPS_APP_ID }}
+          private-key: ${{ secrets.GITOPS_APP_PRIVATE_KEY }}
+          owner: hoi3dkhoiche-byte
+          repositories: DevOps-retails-shop-gitops
       - name: Validate complete CI attempt and propose dev digests
         env:
           SOURCE_TOKEN: ${{ github.token }}
-          GITOPS_TOKEN: ${{ secrets.GITOPS_TOKEN }}
+          GITOPS_TOKEN: ${{ needs.configuration.outputs.auth_mode == 'github-app' && steps.app-token.outputs.token || secrets.GITOPS_TOKEN }}
         run: python3 scripts/gitops/release.py dev
 
   prod-pr:
@@ -99,8 +125,17 @@ jobs:
         with:
           ref: main
           persist-credentials: false
+      - name: Mint short-lived GitHub App token for GitOps repository
+        id: app-token
+        if: needs.configuration.outputs.auth_mode == 'github-app'
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
+        with:
+          app-id: ${{ vars.GITOPS_APP_ID }}
+          private-key: ${{ secrets.GITOPS_APP_PRIVATE_KEY }}
+          owner: hoi3dkhoiche-byte
+          repositories: DevOps-retails-shop-gitops
       - name: Propose the exact image set accepted in dev
         env:
-          GITOPS_TOKEN: ${{ secrets.GITOPS_TOKEN }}
+          GITOPS_TOKEN: ${{ needs.configuration.outputs.auth_mode == 'github-app' && steps.app-token.outputs.token || secrets.GITOPS_TOKEN }}
           EXPECTED_DEV_COMMIT: ${{ inputs.expected_dev_commit }}
         run: python3 scripts/gitops/release.py prod --expected-dev-commit "$EXPECTED_DEV_COMMIT"

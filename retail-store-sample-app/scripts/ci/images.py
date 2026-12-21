@@ -293,7 +293,7 @@ def validate_scan_report(native, image, version):
     return native
 
 
-def scan(directory):
+def scan(directory, *, sarif=False):
     metadata = verify(directory)
     version = os.environ.get("TRIVY_VERSION", "").removeprefix("v")
     require(re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version), "TRIVY_VERSION must be pinned")
@@ -313,6 +313,14 @@ def scan(directory):
             failures.append(service)
             results[service] = {"status": "failed", "exit_code": getattr(error, "returncode", None)}
             print("Trivy failed for " + service + ": " + str(error), file=sys.stderr)
+        finally:
+            if sarif:
+                try:
+                    run(["trivy", "image", "--input", directory / image["archive"], "--scanners", "vuln",
+                         "--pkg-types", "os,library", "--severity", "HIGH,CRITICAL", "--exit-code", "0",
+                         "--timeout", "10m", "--format", "sarif", "--output", reports / (service + ".sarif")])
+                except (OSError, subprocess.CalledProcessError) as sarif_error:
+                    print("Trivy SARIF generation failed for " + service + ": " + str(sarif_error), file=sys.stderr)
         results[service].update(archive_sha256=image["archive_sha256"], image_id=image["image_id"])
     write_json_atomic(reports / "summary.json", {"source_commit": metadata["source_commit"], "run": metadata["run"],
                                                "trivy_version": version, "images": results})
@@ -372,13 +380,17 @@ def main():
     parser.add_argument("command", choices=("build", "verify", "scan", "publish"))
     parser.add_argument("--directory", type=Path, default=Path("dist/ci/images"))
     parser.add_argument("--load", action="store_true")
+    parser.add_argument("--sarif", action="store_true")
     args = parser.parse_args()
     require(not args.load or args.command == "verify", "--load is supported only by verify")
+    require(not args.sarif or args.command == "scan", "--sarif is supported only by scan")
     directory = args.directory.resolve()
     if args.command == "verify":
         verify(directory, load=args.load)
+    elif args.command == "scan":
+        scan(directory, sarif=args.sarif)
     else:
-        {"build": build, "scan": scan, "publish": publish}[args.command](directory)
+        {"build": build, "publish": publish}[args.command](directory)
 
 
 if __name__ == "__main__":

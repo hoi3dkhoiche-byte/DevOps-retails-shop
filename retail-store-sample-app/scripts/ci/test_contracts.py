@@ -486,6 +486,46 @@ class NativeScanIdentityTests(unittest.TestCase):
             with self.assertRaisesRegex(images.ContractError, "different image"):
                 gate.validate_scan(summary, metadata, directory)
 
+    def test_scan_with_sarif_emits_sarif_on_pass_and_failure(self):
+        metadata = self.metadata()
+        for fail_ui in (False, True):
+            json_calls, sarif_calls = [], []
+            with self.subTest(fail_ui=fail_ui), tempfile.TemporaryDirectory() as temporary:
+                directory = Path(temporary)
+
+                def scanner(arguments, **kwargs):
+                    if arguments == ["trivy", "--version"]:
+                        return "Version: 0.76.1\n"
+                    fmt = arguments[arguments.index("--format") + 1]
+                    output = Path(arguments[arguments.index("--output") + 1])
+                    service = output.stem
+                    if fmt == "json":
+                        json_calls.append(service)
+                        if fail_ui and service == "ui":
+                            raise subprocess.CalledProcessError(1, arguments)
+                        native = self.report(metadata["images"][service]["image_id"])
+                        output.write_text(json.dumps(native), encoding="utf-8")
+                    elif fmt == "sarif":
+                        sarif_calls.append(service)
+                        self.assertEqual(arguments[arguments.index("--exit-code") + 1], "0")
+                        output.write_text('{"version":"2.1.0","runs":[]}\n', encoding="utf-8")
+                    else:
+                        raise AssertionError("Unexpected format: " + fmt)
+                    return ""
+
+                with mock.patch.dict(os.environ, {"TRIVY_VERSION": "0.76.1"}), \
+                     mock.patch.object(images, "verify", return_value=metadata), \
+                     mock.patch.object(images, "run", side_effect=scanner):
+                    if fail_ui:
+                        with self.assertRaisesRegex(images.ContractError, "ui"):
+                            images.scan(directory, sarif=True)
+                    else:
+                        images.scan(directory, sarif=True)
+                self.assertEqual(set(json_calls), set(images.SERVICES))
+                self.assertEqual(set(sarif_calls), set(images.SERVICES))
+                for service in images.SERVICES:
+                    self.assertTrue((directory / "scan" / (service + ".sarif")).is_file())
+
 
 class NativeReportRevalidationTests(unittest.TestCase):
     def test_passed_summary_cannot_hide_skipped_or_different_native_xml(self):

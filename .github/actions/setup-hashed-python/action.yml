@@ -1,0 +1,37 @@
+name: Setup hashed Python environment
+description: Configure pinned Python and install hash-verified pip dependencies
+inputs:
+  python-version:
+    description: Python version to install
+    required: false
+    default: "3.12"
+  requirements-file:
+    description: Path to hash-locked requirements file relative to workspace
+    required: true
+  venv-path:
+    description: Optional virtualenv path; installs into active setup-python environment when empty
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+      with:
+        python-version: ${{ inputs.python-version }}
+        cache: pip
+        cache-dependency-path: ${{ inputs.requirements-file }}
+    - name: Install hash-verified Python dependencies
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      env:
+        REQUIREMENTS_FILE: ${{ inputs.requirements-file }}
+        VENV_PATH: ${{ inputs.venv-path }}
+      run: |
+        set -euo pipefail
+        if [[ -n "$VENV_PATH" ]]; then
+          python -m venv "$VENV_PATH"
+          "$VENV_PATH/bin/pip" install --require-hashes -r "$REQUIREMENTS_FILE"
+        else
+          python -m pip install --require-hashes -r "$REQUIREMENTS_FILE"
+        fi
