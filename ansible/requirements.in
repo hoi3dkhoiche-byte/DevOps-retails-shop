@@ -1,5 +1,5 @@
 # Resolve on Linux/Python 3.12; requirements.txt contains the tested full lock.
-ansible-core==2.21.6
+ansible-core==2.22.1
 ansible-lint==26.10.1
 kubernetes==36.0.3
 PyYAML==6.0.3
