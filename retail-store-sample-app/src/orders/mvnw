@@ -188,12 +188,37 @@ case "${MVNW_PASSWORD:+has-password}" in
 has-password) [ -n "${MVNW_USERNAME-}" ] || MVNW_USERNAME='' MVNW_PASSWORD='' ;;
 esac
 
-if [ -z "${MVNW_USERNAME-}" ] && command -v wget >/dev/null; then
-  verbose "Found wget ... using wget"
-  wget ${__MVNW_QUIET_WGET:+"$__MVNW_QUIET_WGET"} "$distributionUrl" -O "$TMP_DOWNLOAD_DIR/$distributionUrlName" || die "wget: Failed to fetch $distributionUrl"
-elif [ -z "${MVNW_USERNAME-}" ] && command -v curl >/dev/null; then
-  verbose "Found curl ... using curl"
-  curl ${__MVNW_QUIET_CURL:+"$__MVNW_QUIET_CURL"} -f -L --retry 5 --retry-delay 2 -o "$TMP_DOWNLOAD_DIR/$distributionUrlName" "$distributionUrl" || die "curl: Failed to fetch $distributionUrl"
+fetch_mvnw_dist() {
+  _url="$1"
+  _out="$2"
+  _attempt=1
+  while [ "$_attempt" -le 3 ]; do
+    if command -v wget >/dev/null; then
+      verbose "Found wget ... using wget"
+      if wget ${__MVNW_QUIET_WGET:+"$__MVNW_QUIET_WGET"} "$_url" -O "$_out"; then
+        return 0
+      fi
+    elif command -v curl >/dev/null; then
+      verbose "Found curl ... using curl"
+      if curl ${__MVNW_QUIET_CURL:+"$__MVNW_QUIET_CURL"} -f -L -o "$_out" "$_url"; then
+        return 0
+      fi
+    else
+      return 1
+    fi
+    _attempt=$((_attempt + 1))
+    sleep 2
+  done
+  return 1
+}
+
+if [ -z "${MVNW_USERNAME-}" ] && { command -v wget >/dev/null || command -v curl >/dev/null; }; then
+  if ! fetch_mvnw_dist "$distributionUrl" "$TMP_DOWNLOAD_DIR/$distributionUrlName"; then
+    _fallback_url="https://maven-central.storage-download.googleapis.com/maven2$_MVNW_REPO_PATTERN${distributionUrl#*"$_MVNW_REPO_PATTERN"}"
+    if ! fetch_mvnw_dist "$_fallback_url" "$TMP_DOWNLOAD_DIR/$distributionUrlName"; then
+      die "Failed to fetch $distributionUrl"
+    fi
+  fi
 elif set_java_home; then
   verbose "Falling back to use Java to download"
   javaSource="$TMP_DOWNLOAD_DIR/Downloader.java"

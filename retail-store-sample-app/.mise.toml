@@ -15,7 +15,7 @@ awscli = "latest"
 maven = "3.9"
 tflint = "latest"
 
-[tools."ubi:tilt-dev/tilt"]
+[tools."github:tilt-dev/tilt"]
 version = "0.36"
 
 [env]
