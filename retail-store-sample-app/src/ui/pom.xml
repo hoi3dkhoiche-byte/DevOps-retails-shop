@@ -170,7 +170,7 @@
 		<dependency>
 			<groupId>io.opentelemetry.contrib</groupId>
 			<artifactId>opentelemetry-aws-resources</artifactId>
-			<version>1.42.0-alpha</version>
+			<version>1.63.0-alpha</version>
 		</dependency>
 		<dependency>
 				<groupId>org.springframework.ai</groupId>
