@@ -102,7 +102,7 @@
 		<dependency>
 				<groupId>org.springframework.cloud</groupId>
 				<artifactId>spring-cloud-gateway-proxyexchange-webflux</artifactId>
-				<version>5.0.4</version>
+				<version>5.1.1</version>
 		</dependency>
 		<dependency>
 			<groupId>org.openapitools</groupId>
