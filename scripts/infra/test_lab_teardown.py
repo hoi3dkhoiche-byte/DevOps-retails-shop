@@ -17,12 +17,13 @@ ROLE = f"arn:aws:iam::{ACCOUNT}:role/retail-lab-terraform"
 
 
 def item(address, **values):
-    return {"address": address, "type": address.split(".")[0], "mode": "managed", "values": values}
+    kind = teardown.address_type(address) if teardown.ADDRESS.fullmatch(address) else address.split(".")[0]
+    return {"address": address, "type": kind, "mode": "managed", "values": values}
 
 
 def inventory():
-    return [item("aws_vpc.retail", id="vpc-11111111", tags_all={"Project": "retail-lab"}),
-            item("aws_iam_role.terraform", id="retail-lab-terraform", name="retail-lab-terraform", arn=ROLE),
+    return [item("module.vpc.aws_vpc.retail", id="vpc-11111111", tags_all={"Project": "retail-lab"}),
+            item("module.iam_irsa.aws_iam_role.terraform", id="retail-lab-terraform", name="retail-lab-terraform", arn=ROLE),
             item("aws_s3_bucket_versioning.state", id=teardown.STATE_BUCKET, bucket=teardown.STATE_BUCKET)]
 
 
@@ -44,33 +45,33 @@ class OwnershipTests(unittest.TestCase):
         teardown.assert_owned(inventory(), ACCOUNT)
         manifest = teardown.retained_manifest(inventory(), ACCOUNT)
         self.assertEqual({value["address"] for value in manifest["resources"]},
-                         {"aws_iam_role.terraform", "aws_s3_bucket_versioning.state"})
-        self.assertNotIn("aws_vpc.retail", teardown.removed_hcl(manifest))
+                         {"module.iam_irsa.aws_iam_role.terraform", "aws_s3_bucket_versioning.state"})
+        self.assertNotIn("module.vpc.aws_vpc.retail", teardown.removed_hcl(manifest))
 
     def test_unknown_module_unowned_foreign_and_wrong_bucket_are_rejected(self):
         bad = [item("module.other.aws_vpc.retail", id="vpc-other"),
-               item("aws_vpc.retail", id="vpc-other", tags_all={"Project": "other"}),
-               item("aws_vpc.retail", id="vpc-other", arn="arn:aws:ec2:ap-southeast-1:999988887777:vpc/vpc-other",
+               item("module.vpc.aws_vpc.retail", id="vpc-other", tags_all={"Project": "other"}),
+               item("module.vpc.aws_vpc.retail", id="vpc-other", arn="arn:aws:ec2:ap-southeast-1:999988887777:vpc/vpc-other",
                     tags_all={"Project": "retail-lab"}),
-               item('aws_s3_bucket.data["logs"]', id="other-customer-bucket", tags_all={"Project": "retail-lab"})]
+               item('module.managed_backends.aws_s3_bucket.data["logs"]', id="other-customer-bucket", tags_all={"Project": "retail-lab"})]
         for resource in bad:
             with self.subTest(resource=resource["address"]), self.assertRaises(ValueError):
                 teardown.assert_owned([resource], ACCOUNT)
 
     def test_cfn_cannot_hide_deletion_of_iam_resources(self):
-        value = item("aws_cloudformation_stack.managed_backends", id="stack-id",
+        value = item("module.managed_backends.aws_cloudformation_stack.managed_backends", id="stack-id",
                      tags_all={"Project": "retail-lab"},
                      template_body=json.dumps({"Resources": {"Role": {"Type": "AWS::IAM::Role"}}}))
         with self.assertRaisesRegex(ValueError, "ALL IAM"):
             teardown.assert_owned([value], ACCOUNT)
 
     def test_attachment_recovery_uses_provider_import_identity_not_random_state_id(self):
-        value = item("aws_iam_role_policy_attachment.terraform", id="random-provider-id",
+        value = item("module.iam_irsa.aws_iam_role_policy_attachment.terraform", id="random-provider-id",
                      role="retail-lab-terraform", policy_arn=f"arn:aws:iam::{ACCOUNT}:policy/retail-lab-terraform")
         self.assertEqual(teardown.import_id(value), f"retail-lab-terraform/arn:aws:iam::{ACCOUNT}:policy/retail-lab-terraform")
 
     def test_generated_inline_policy_name_is_owned_through_its_project_role(self):
-        value = item("aws_iam_role_policy.autoscaler", id="retail-lab-autoscaler:terraform-202611040001",
+        value = item("module.iam_irsa.aws_iam_role_policy.autoscaler", id="retail-lab-autoscaler:terraform-202611040001",
                      name="terraform-202611040001", role="retail-lab-autoscaler")
         teardown.assert_owned([value], ACCOUNT)
         self.assertEqual(teardown.import_id(value), "retail-lab-autoscaler:terraform-202611040001")
@@ -82,7 +83,7 @@ class OwnershipTests(unittest.TestCase):
 class PlanTests(unittest.TestCase):
     def test_real_delete_and_forget_actions_are_distinct(self):
         result = teardown.validate_plan(binary_json(), scope())
-        self.assertEqual(result["delete"], ["aws_vpc.retail"])
+        self.assertEqual(result["delete"], ["module.vpc.aws_vpc.retail"])
         self.assertEqual(len(result["retain"]), 2)
 
     def test_iam_delete_create_update_replace_and_forged_scope_are_refused(self):
@@ -142,7 +143,7 @@ class RecreateTests(unittest.TestCase):
             teardown.guard_create(plan, ACCOUNT)
 
     def test_shared_service_role_reuse_does_not_emit_import_for_missing_count_instance(self):
-        values = inventory() + [item('aws_iam_service_linked_role.opensearch[0]', id="shared-id",
+        values = inventory() + [item('module.managed_backends.aws_iam_service_linked_role.opensearch[0]', id="shared-id",
                                     arn=f"arn:aws:iam::{ACCOUNT}:role/aws-service-role/opensearchservice.amazonaws.com/AWSServiceRoleForAmazonOpenSearchService")]
         manifest = teardown.retained_manifest(values, ACCOUNT)
         with tempfile.TemporaryDirectory() as temporary:
@@ -151,9 +152,9 @@ class RecreateTests(unittest.TestCase):
             source.write_text(json.dumps(manifest))
             teardown.reimport(source, root / "reuse.tf", ACCOUNT)
             self.assertNotIn("aws_iam_service_linked_role.opensearch", (root / "reuse.tf").read_text())
-            self.assertIn("aws_iam_role.terraform", (root / "reuse.tf").read_text())
+            self.assertIn("module.iam_irsa.aws_iam_role.terraform", (root / "reuse.tf").read_text())
             teardown.reimport(source, root / "manage.tf", ACCOUNT, include_service_linked_role=True)
-            self.assertIn('aws_iam_service_linked_role.opensearch[0]', (root / "manage.tf").read_text())
+            self.assertIn('module.managed_backends.aws_iam_service_linked_role.opensearch[0]', (root / "manage.tf").read_text())
 
 
 class ReadinessTests(unittest.TestCase):
@@ -328,6 +329,219 @@ class TerraformSemanticsTests(unittest.TestCase):
                              {"terraform_data.retained": ["forget"], "terraform_data.disposable": ["delete"]})
             run("apply", "-input=false", "-no-color", "reviewed.tfplan")
             self.assertFalse(run("state", "list").strip())
+
+
+class ModuleResourceTests(unittest.TestCase):
+    def test_source_families_and_ownership_support_child_modules_and_reject_unknown(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            infra = Path(temporary)
+            root = infra / "retail-lab"
+            root.mkdir()
+            (infra / "modules/vpc").mkdir(parents=True)
+            (infra / "modules/iam").mkdir(parents=True)
+            (infra / "modules/eks").mkdir(parents=True)
+            (root / "main.tf").write_text(
+                'module "vpc" {\n  source = "../modules/vpc"\n}\n'
+                'module "iam" {\n  source = "../modules/iam"\n}\n'
+                'module "eks" {\n  source = "../modules/eks"\n}\n'
+                'resource "aws_s3_bucket_versioning" "state" {}\n',
+                encoding="utf-8",
+            )
+            (infra / "modules/vpc/main.tf").write_text(
+                'resource "aws_vpc" "retail" {}\nresource "aws_subnet" "app" {}\n',
+                encoding="utf-8",
+            )
+            (infra / "modules/iam/main.tf").write_text(
+                'resource "aws_iam_role" "workload" {}\n',
+                encoding="utf-8",
+            )
+            (infra / "modules/eks/main.tf").write_text(
+                'resource "aws_eks_node_group" "role" {}\n',
+                encoding="utf-8",
+            )
+            families = teardown.source_families(root)
+            self.assertEqual(
+                families,
+                {
+                    "aws_s3_bucket_versioning.state",
+                    "module.vpc.aws_vpc.retail",
+                    "module.vpc.aws_subnet.app",
+                    "module.iam.aws_iam_role.workload",
+                    "module.eks.aws_eks_node_group.role",
+                },
+            )
+            mod_items = [
+                {"address": "module.vpc.aws_vpc.retail", "type": "aws_vpc", "mode": "managed",
+                 "values": {"id": "vpc-mod1", "tags_all": {"Project": "retail-lab"}}},
+                {"address": "module.vpc.aws_subnet.app[0]", "type": "aws_subnet", "mode": "managed",
+                 "values": {"id": "subnet-1", "vpc_id": "vpc-mod1", "tags_all": {"Project": "retail-lab"}}},
+                {"address": 'module.iam.aws_iam_role.workload["lb"]', "type": "aws_iam_role", "mode": "managed",
+                 "values": {"id": "retail-lab-lb", "name": "retail-lab-lb",
+                            "arn": f"arn:aws:iam::{ACCOUNT}:role/retail-lab-lb"}},
+                {"address": 'module.eks.aws_eks_node_group.role["prod"]', "type": "aws_eks_node_group", "mode": "managed",
+                 "values": {"id": "retail-lab-eks:prod", "cluster_name": "retail-lab-eks"}},
+                {"address": "aws_s3_bucket_versioning.state", "type": "aws_s3_bucket_versioning", "mode": "managed",
+                 "values": {"id": teardown.STATE_BUCKET, "bucket": teardown.STATE_BUCKET}},
+            ]
+            teardown.assert_owned(mod_items, ACCOUNT, allowed=families)
+            manifest = teardown.retained_manifest(mod_items, ACCOUNT)
+            self.assertEqual(
+                {entry["address"] for entry in manifest["resources"]},
+                {'module.iam.aws_iam_role.workload["lb"]', "aws_s3_bucket_versioning.state"},
+            )
+            hcl = teardown.removed_hcl(manifest)
+            self.assertIn("from = module.iam.aws_iam_role.workload", hcl)
+            self.assertNotIn("module.vpc.aws_vpc.retail", hcl)
+
+            rogue = {"address": "module.rogue.aws_vpc.retail", "type": "aws_vpc", "mode": "managed",
+                     "values": {"id": "vpc-rogue", "tags_all": {"Project": "retail-lab"}}}
+            with self.assertRaises(ValueError):
+                teardown.assert_owned([rogue], ACCOUNT, allowed=families)
+
+
+class EksAbsentTeardownTests(unittest.TestCase):
+    def eks_inventory(self):
+        return inventory() + [
+            {"address": "aws_eks_cluster.retail", "type": "aws_eks_cluster", "mode": "managed",
+             "values": {"id": "retail-lab-eks", "cluster_name": "retail-lab-eks"}},
+            {"address": 'module.eks.aws_eks_node_group.role["prod"]', "type": "aws_eks_node_group", "mode": "managed",
+             "values": {"id": "retail-lab-eks:prod", "cluster_name": "retail-lab-eks"}},
+        ]
+
+    def eks_scope(self, allow_eks_absent=False):
+        result = {
+            "schema_version": 1, "project": "retail-lab", "account_id": ACCOUNT,
+            "resources": [{"address": value["address"], "type": value["type"], "id": value["values"]["id"],
+                           "retain": teardown.retained(value)} for value in self.eks_inventory()],
+        }
+        if allow_eks_absent:
+            result["allow_eks_absent"] = True
+        return result
+
+    def test_predeleted_eks_noop_and_state_absence_are_accepted_only_when_allowed(self):
+        base_changes = binary_json()["resource_changes"]
+        plan_noop = {
+            "terraform_version": plan_contract.VERSION, "complete": True,
+            "resource_changes": base_changes + [
+                {"address": "aws_eks_cluster.retail", "type": "aws_eks_cluster", "mode": "managed",
+                 "change": {"actions": ["no-op"], "before": None, "after": None}},
+            ],
+            "resource_drift": [
+                {"address": 'module.eks.aws_eks_node_group.role["prod"]', "type": "aws_eks_node_group",
+                 "change": {"actions": ["delete"]}},
+            ],
+        }
+        # Without --allow-eks-absent, EKS no-op must still be refused.
+        with self.assertRaises(ValueError):
+            teardown.validate_plan(plan_noop, self.eks_scope(allow_eks_absent=False))
+        # With --allow-eks-absent (or scope flag), pre-deleted EKS no-op and drift-deleted node group pass.
+        summary = teardown.validate_plan(plan_noop, self.eks_scope(allow_eks_absent=True))
+        self.assertEqual(summary["delete"], ["module.vpc.aws_vpc.retail"])
+        self.assertEqual(summary["absent"], ["aws_eks_cluster.retail"])
+
+        # Completely absent from state (omitted from resource_changes and resource_drift) also passes when allowed.
+        plan_absent = {"terraform_version": plan_contract.VERSION, "complete": True, "resource_changes": base_changes}
+        with self.assertRaisesRegex(ValueError, "omits"):
+            teardown.validate_plan(plan_absent, self.eks_scope(allow_eks_absent=False))
+        summary = teardown.validate_plan(plan_absent, self.eks_scope(), allow_eks_absent=True)
+        self.assertEqual(summary["delete"], ["module.vpc.aws_vpc.retail"])
+
+    def test_allow_eks_absent_still_blocks_create_update_vpc_omission_and_iam_deletion(self):
+        base_changes = binary_json()["resource_changes"]
+        # Create or update on EKS still rejected.
+        for bad_action in (["create"], ["update"], ["delete", "create"]):
+            plan = {
+                "terraform_version": plan_contract.VERSION, "complete": True,
+                "resource_changes": base_changes + [
+                    {"address": "aws_eks_cluster.retail", "type": "aws_eks_cluster", "mode": "managed",
+                     "change": {"actions": bad_action, "before": {"id": "retail-lab-eks"}, "after": {}}},
+                ],
+            }
+            with self.subTest(bad_action=bad_action), self.assertRaises(ValueError):
+                teardown.validate_plan(plan, self.eks_scope(allow_eks_absent=True))
+
+        # Update drift on VPC still rejected.
+        plan_drift = {
+            "terraform_version": plan_contract.VERSION, "complete": True,
+            "resource_changes": base_changes,
+            "resource_drift": [{"address": "module.vpc.aws_vpc.retail", "type": "aws_vpc", "change": {"actions": ["update"]}}],
+        }
+        with self.assertRaisesRegex(ValueError, "Unexpected infrastructure drift"):
+            teardown.validate_plan(plan_drift, self.eks_scope(allow_eks_absent=True))
+
+        # IAM deletion still strictly refused.
+        plan_iam = copy.deepcopy(binary_json())
+        plan_iam["resource_changes"][1]["change"]["actions"] = ["delete"]
+        with self.assertRaises(ValueError):
+            teardown.validate_plan(plan_iam, self.eks_scope(allow_eks_absent=True))
+
+        # Non-EKS VPC omitted still strictly refused.
+        plan_no_vpc = {"terraform_version": plan_contract.VERSION, "complete": True, "resource_changes": base_changes[1:]}
+        with self.assertRaisesRegex(ValueError, "omits"):
+            teardown.validate_plan(plan_no_vpc, self.eks_scope(allow_eks_absent=True))
+
+
+class SameRunVerificationTests(unittest.TestCase):
+    def test_plan_contract_same_run_accepts_in_progress_apply_and_blocks_completed(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            plan = Path(temporary) / "terraform.tfplan"
+            plan.write_bytes(b"saved plan")
+            now = datetime.now(timezone.utc)
+            sha = "a" * 40
+            digest = plan_contract.checksum(plan)
+            role = f"arn:aws:iam::{ACCOUNT}:role/retail-lab-terraform"
+            metadata = {
+                "schema_version": 1, "repository": plan_contract.REPOSITORY, "source_commit": sha,
+                "terraform_version": plan_contract.VERSION, "created_at": now.isoformat(), "sha256": digest,
+                "run_id": "123", "run_attempt": "1", "role_arn": role, "aws_account_id": ACCOUNT,
+            }
+            run = {"id": 123, "run_attempt": 1, "head_sha": sha, "head_branch": "main",
+                   "event": "workflow_dispatch", "status": "in_progress", "conclusion": None,
+                   "path": plan_contract.WORKFLOW}
+            jobs = [
+                {"name": "validate", "status": "completed", "conclusion": "success"},
+                {"name": "plan", "status": "completed", "conclusion": "success"},
+                {"name": "apply", "status": "in_progress", "conclusion": None},
+            ]
+            plan_contract.verify(metadata, plan, sha, digest, run, jobs, role, now=now, same_run=True)
+            with self.assertRaises(ValueError):
+                plan_contract.verify(metadata, plan, sha, digest, run, jobs, role, now=now, same_run=False)
+            done_jobs = copy.deepcopy(jobs)
+            done_jobs[2]["conclusion"] = "success"
+            with self.assertRaises(ValueError):
+                plan_contract.verify(metadata, plan, sha, digest, run, done_jobs, role, now=now, same_run=True)
+
+    def test_teardown_same_run_accepts_in_progress_destroy_apply_and_blocks_failed_plan(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            for name in teardown.FILES + ("terraform.tfplan",):
+                (directory / name).write_text(name)
+            now = datetime.now(timezone.utc)
+            sha = "a" * 40
+            digest = plan_contract.checksum(directory / "terraform.tfplan")
+            metadata = {
+                "schema_version": 1, "operation": "lab-teardown", "project": "retail-lab",
+                "repository": plan_contract.REPOSITORY, "source_commit": sha,
+                "terraform_version": plan_contract.VERSION, "aws_account_id": ACCOUNT, "role_arn": ROLE,
+                "created_at": now.isoformat(), "execution": "github", "run_id": "123", "run_attempt": "1",
+                "sha256": digest,
+                "files_sha256": {name: plan_contract.checksum(directory / name) for name in teardown.FILES},
+            }
+            run = {"id": 123, "run_attempt": 1, "head_sha": sha, "head_branch": "main",
+                   "event": "workflow_dispatch", "status": "in_progress", "conclusion": None,
+                   "path": plan_contract.WORKFLOW}
+            jobs = [
+                {"name": "validate", "status": "completed", "conclusion": "success"},
+                {"name": "destroy-plan", "status": "completed", "conclusion": "success"},
+                {"name": "destroy-apply", "status": "in_progress", "conclusion": None},
+            ]
+            teardown.verify_metadata(metadata, directory, ACCOUNT, ROLE, digest, sha,
+                                     run=run, jobs=jobs, now=now, same_run=True)
+            bad_jobs = copy.deepcopy(jobs)
+            bad_jobs[1]["conclusion"] = "failure"
+            with self.assertRaises(ValueError):
+                teardown.verify_metadata(metadata, directory, ACCOUNT, ROLE, digest, sha,
+                                         run=run, jobs=bad_jobs, now=now, same_run=True)
 
 
 if __name__ == "__main__":
