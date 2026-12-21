@@ -57,7 +57,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-hashed-python
@@ -65,7 +65,7 @@ jobs:
           python-version: "3.12"
           requirements-file: scripts/infra/requirements.txt
           venv-path: /tmp/retail-infra-verify
-      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e
         with:
           terraform_version: 1.17.1
           terraform_wrapper: false
@@ -138,7 +138,7 @@ jobs:
           /tmp/retail-permissions/bin/python -B scripts/infra/permissions_smoke.py --prove-legacy 2>&1 | tee .ci-tools/reports/terraform/fixtures/permissions.log
       - name: Retain offline test evidence and fixture status
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: terraform-checks-${{ github.run_id }}-${{ github.run_attempt }}
           path: .ci-tools/reports/terraform/
@@ -166,14 +166,14 @@ jobs:
       TF_STATE_KEY: ${{ vars.TF_STATE_KEY || 'retail/lab/terraform.tfstate' }}
       AWS_REGION: ${{ vars.AWS_REGION || 'ap-southeast-1' }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e
         with:
           terraform_version: 1.17.1
           terraform_wrapper: false
-      - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
         id: aws
         with:
           role-to-assume: ${{ vars.TERRAFORM_ROLE_ARN }}
@@ -203,7 +203,7 @@ jobs:
         env:
           TERRAFORM_ROLE_ARN: ${{ vars.TERRAFORM_ROLE_ARN }}
           AWS_ACCOUNT_ID: ${{ steps.aws.outputs.aws-account-id }}
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: terraform-plan-${{ github.run_id }}-${{ github.run_attempt }}
           path: infra/retail-lab/reviewed-plan/
@@ -231,14 +231,14 @@ jobs:
       TF_STATE_KEY: ${{ vars.TF_STATE_KEY || 'retail/lab/terraform.tfstate' }}
       AWS_REGION: ${{ vars.AWS_REGION || 'ap-southeast-1' }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e
         with:
           terraform_version: 1.17.1
           terraform_wrapper: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           github-token: ${{ github.token }}
           run-id: ${{ inputs.operation == 'plan-and-apply' && needs.plan.outputs.plan_run_id || inputs.plan_run_id }}
@@ -258,7 +258,7 @@ jobs:
           else
             python3 scripts/infra/plan_contract.py verify
           fi
-      - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
         with:
           role-to-assume: ${{ vars.TERRAFORM_ROLE_ARN }}
           role-session-name: retail-apply-${{ github.run_id }}
@@ -291,7 +291,7 @@ jobs:
           umask 077
           terraform -chdir=infra/retail-lab output -json > "$RUNNER_TEMP/retail-all-outputs.json"
           python3 scripts/infra/export_outputs.py --input "$RUNNER_TEMP/retail-all-outputs.json" --output infra/retail-lab/deployment-context/terraform-outputs.json --metadata-output infra/retail-lab/deployment-context/metadata.json
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: deployment-context-${{ github.run_id }}-${{ github.run_attempt }}
           path: infra/retail-lab/deployment-context/
@@ -323,14 +323,14 @@ jobs:
       TF_STATE_KEY: ${{ vars.TF_STATE_KEY || 'retail/lab/terraform.tfstate' }}
       AWS_REGION: ${{ vars.AWS_REGION || 'ap-southeast-1' }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e
         with:
           terraform_version: 1.17.1
           terraform_wrapper: false
-      - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
         with:
           role-to-assume: ${{ vars.TERRAFORM_ROLE_ARN }}
           role-session-name: retail-destroy-plan-${{ github.run_id }}
@@ -370,7 +370,7 @@ jobs:
             args+=(--allow-eks-absent)
           fi
           python3 scripts/infra/lab_teardown.py record "${args[@]}"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: terraform-teardown-${{ github.run_id }}-${{ github.run_attempt }}
           include-hidden-files: true
@@ -385,7 +385,7 @@ jobs:
             .ci-tools/lab-teardown/terraform-plan.txt
           if-no-files-found: error
           retention-days: 1
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: retained-iam-${{ github.run_id }}-${{ github.run_attempt }}
           path: .ci-tools/lab-teardown/retained-resources.json
@@ -422,14 +422,14 @@ jobs:
       TF_STATE_KEY: ${{ vars.TF_STATE_KEY || 'retail/lab/terraform.tfstate' }}
       AWS_REGION: ${{ vars.AWS_REGION || 'ap-southeast-1' }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e
         with:
           terraform_version: 1.17.1
           terraform_wrapper: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           github-token: ${{ github.token }}
           run-id: ${{ inputs.operation == 'destroy-plan-and-apply' && needs.destroy-plan.outputs.plan_run_id || inputs.plan_run_id }}
@@ -442,7 +442,7 @@ jobs:
             args+=(--same-run)
           fi
           python3 scripts/infra/lab_teardown.py verify "${args[@]}"
-      - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
         with:
           role-to-assume: ${{ vars.TERRAFORM_ROLE_ARN }}
           role-session-name: retail-destroy-apply-${{ github.run_id }}
@@ -473,7 +473,7 @@ jobs:
           python3 scripts/infra/lab_teardown.py finalize-platform "${args[@]}"
       - name: Keep the recovery manifest even after an interrupted cleanup
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: retained-iam-${{ github.run_id }}-${{ github.run_attempt }}
           path: .ci-tools/lab-teardown/retained-resources.json

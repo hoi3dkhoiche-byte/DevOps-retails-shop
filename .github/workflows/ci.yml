@@ -38,7 +38,7 @@ jobs:
       run_e2e: ${{ steps.plan.outputs.run_e2e }}
       run_iac: ${{ steps.plan.outputs.run_iac }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, verified
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, verified
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -61,7 +61,7 @@ jobs:
           fi
           python3 scripts/ci/plan.py --event "$GITHUB_EVENT_NAME" \
             --head "$GITHUB_SHA" --base "$base" --output reports/plan.json
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, verified
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v4, verified
         with:
           name: plan-${{ github.run_id }}-${{ github.run_attempt }}
           path: retail-store-sample-app/reports/plan.json
@@ -76,25 +76,25 @@ jobs:
       contents: read
       pull-requests: read
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           persist-credentials: false
       - uses: ./retail-store-sample-app/.github/actions/setup-env
         with:
           tools: node go terraform helm actionlint
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4, verified
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v4, verified
         with:
           name: plan-${{ github.run_id }}-${{ github.run_attempt }}
           path: retail-store-sample-app/reports
       - name: Semantic pull request title
         if: github.event_name == 'pull_request'
-        uses: amannn/action-semantic-pull-request@e32d7e603df1aa1ba07e981f2a23455dee596825 # v5, verified
+        uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v5, verified
         env:
           GITHUB_TOKEN: ${{ github.token }}
       - name: Paths, LF, formatting and Helm digest rendering
         run: python3 scripts/ci/static_checks.py --plan reports/plan.json
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
           name: style-${{ github.run_id }}-${{ github.run_attempt }}
@@ -111,7 +111,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 70
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - uses: ./retail-store-sample-app/.github/actions/setup-env
@@ -121,7 +121,7 @@ jobs:
         env:
           SERVICE: ${{ matrix.service }}
         run: python3 scripts/ci/checks.py run --service "$SERVICE" --sha "$GITHUB_SHA" --timeout 1200
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
           name: source-${{ matrix.service }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -135,7 +135,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - uses: ./retail-store-sample-app/.github/actions/setup-env
@@ -144,14 +144,14 @@ jobs:
       - uses: ./retail-store-sample-app/.github/actions/setup-docker
       - name: Build and archive all five amd64 images once
         run: python3 scripts/ci/images.py build --directory dist/ci/images
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: image-archives-${{ github.run_id }}-${{ github.run_attempt }}
           path: retail-store-sample-app/dist/ci/images
           if-no-files-found: error
           retention-days: 2
           compression-level: 0
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: image-metadata-${{ github.run_id }}-${{ github.run_attempt }}
           path: retail-store-sample-app/dist/ci/images/metadata.json
@@ -169,14 +169,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - uses: ./retail-store-sample-app/.github/actions/setup-env
         with:
           tools: node helm kubectl kind
           dependencies: "false"
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: image-archives-${{ github.run_id }}-${{ github.run_attempt }}
           path: retail-store-sample-app/dist/ci/images
@@ -205,7 +205,7 @@ jobs:
               -f src/app/compose.override.yaml -f src/app/compose.ci.yaml \
               down --volumes --remove-orphans --timeout 30
           fi
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
           name: e2e-${{ matrix.mode }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -222,14 +222,14 @@ jobs:
       contents: read
       security-events: write
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - uses: ./retail-store-sample-app/.github/actions/setup-env
         with:
           tools: trivy
           dependencies: "false"
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: image-archives-${{ github.run_id }}-${{ github.run_attempt }}
           path: retail-store-sample-app/dist/ci/images
@@ -238,39 +238,39 @@ jobs:
       - name: Upload Trivy SARIF (ui)
         if: always() && hashFiles('retail-store-sample-app/dist/ci/images/scan/ui.sarif') != ''
         continue-on-error: true
-        uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063 # v3.39.7
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: retail-store-sample-app/dist/ci/images/scan/ui.sarif
           category: trivy-ui
       - name: Upload Trivy SARIF (catalog)
         if: always() && hashFiles('retail-store-sample-app/dist/ci/images/scan/catalog.sarif') != ''
         continue-on-error: true
-        uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063 # v3.39.7
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: retail-store-sample-app/dist/ci/images/scan/catalog.sarif
           category: trivy-catalog
       - name: Upload Trivy SARIF (cart)
         if: always() && hashFiles('retail-store-sample-app/dist/ci/images/scan/cart.sarif') != ''
         continue-on-error: true
-        uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063 # v3.39.7
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: retail-store-sample-app/dist/ci/images/scan/cart.sarif
           category: trivy-cart
       - name: Upload Trivy SARIF (checkout)
         if: always() && hashFiles('retail-store-sample-app/dist/ci/images/scan/checkout.sarif') != ''
         continue-on-error: true
-        uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063 # v3.39.7
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: retail-store-sample-app/dist/ci/images/scan/checkout.sarif
           category: trivy-checkout
       - name: Upload Trivy SARIF (orders)
         if: always() && hashFiles('retail-store-sample-app/dist/ci/images/scan/orders.sarif') != ''
         continue-on-error: true
-        uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063 # v3.39.7
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: retail-store-sample-app/dist/ci/images/scan/orders.sarif
           category: trivy-orders
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
           name: scan-${{ github.run_id }}-${{ github.run_attempt }}
@@ -285,7 +285,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - name: Report upstream failures before downloading evidence
@@ -304,28 +304,28 @@ jobs:
               raise SystemExit("Successful plan is missing an explicit any_source selection")
           validate_jobs(needs, {"any_source": selected == "true"})
           PY
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: plan-${{ github.run_id }}-${{ github.run_attempt }}
           path: retail-store-sample-app/reports
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         if: needs.plan.outputs.any_source == 'true'
         with:
           pattern: source-*-${{ github.run_id }}-${{ github.run_attempt }}
           merge-multiple: true
           path: retail-store-sample-app/reports/source
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         if: needs.plan.outputs.any_source == 'true'
         with:
           pattern: e2e-*-${{ github.run_id }}-${{ github.run_attempt }}
           merge-multiple: true
           path: retail-store-sample-app/reports/e2e
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         if: needs.plan.outputs.any_source == 'true'
         with:
           name: scan-${{ github.run_id }}-${{ github.run_attempt }}
           path: retail-store-sample-app/reports/scan
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         if: needs.plan.outputs.any_source == 'true'
         with:
           name: image-metadata-${{ github.run_id }}-${{ github.run_attempt }}
@@ -352,18 +352,18 @@ jobs:
       group: dockerhub-retail-publish
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - uses: ./retail-store-sample-app/.github/actions/setup-docker
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: image-archives-${{ github.run_id }}-${{ github.run_attempt }}
           path: retail-store-sample-app/dist/ci/images
       - name: Verify every downloaded archive before registry login
         run: python3 scripts/ci/images.py verify --directory dist/ci/images
       - name: Docker Hub login for trusted publication only
-        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3, verified
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v3, verified
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -383,36 +383,36 @@ jobs:
                   output.write(f"{service}_digest={image['digest']}\n")
           PY
       - name: Attest build provenance (ui)
-        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-name: ${{ steps.publish.outputs.ui_name }}
           subject-digest: ${{ steps.publish.outputs.ui_digest }}
           push-to-registry: true
       - name: Attest build provenance (catalog)
-        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-name: ${{ steps.publish.outputs.catalog_name }}
           subject-digest: ${{ steps.publish.outputs.catalog_digest }}
           push-to-registry: true
       - name: Attest build provenance (cart)
-        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-name: ${{ steps.publish.outputs.cart_name }}
           subject-digest: ${{ steps.publish.outputs.cart_digest }}
           push-to-registry: true
       - name: Attest build provenance (checkout)
-        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-name: ${{ steps.publish.outputs.checkout_name }}
           subject-digest: ${{ steps.publish.outputs.checkout_digest }}
           push-to-registry: true
       - name: Attest build provenance (orders)
-        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-name: ${{ steps.publish.outputs.orders_name }}
           subject-digest: ${{ steps.publish.outputs.orders_digest }}
           push-to-registry: true
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: gitops-images-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
