@@ -8,6 +8,8 @@ import uuid
 from run_bootstrap import DEPENDENCY_INSTALL_COMMAND, IMAGE
 
 DIRECTORY = Path(__file__).resolve().parent
+SCRIPTS_DIR = DIRECTORY.parent
+REPO_ROOT = SCRIPTS_DIR.parent
 
 
 def main():
@@ -20,6 +22,8 @@ def main():
                "--tmpfs", "/tmp:rw,exec,nosuid,nodev,size=384m,mode=1777",
                "--mount", "type=bind,source=" + str(DIRECTORY) + ",target=/config,readonly",
                "--mount", "type=bind,source=" + str(DIRECTORY) + ",target=/work/scripts/infra,readonly",
+               "--mount", "type=bind,source=" + str(SCRIPTS_DIR / "project_config.py") + ",target=/work/scripts/project_config.py,readonly",
+               "--mount", "type=bind,source=" + str(REPO_ROOT / "project.yaml") + ",target=/work/project.yaml,readonly",
                "--env", "PYTHONPATH=/tmp/dependencies", "--env", "PYTHONDONTWRITEBYTECODE=1",
                IMAGE, "sh", "-ec", DEPENDENCY_INSTALL_COMMAND + "; "
                "python /work/scripts/infra/crypto_smoke.py; "
