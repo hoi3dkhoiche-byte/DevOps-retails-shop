@@ -128,9 +128,9 @@ def build_contract(repo: Path, account: str, region: str, cluster: str, deployme
         {"repoURL": config["gitopsRepo"], "targetRevision": config["gitopsRevision"], "ref": "values"},
     ]
     platform_applications = ["argo-rollouts", "aws-load-balancer-controller", "external-secrets", "metrics-server",
-                             "kube-prometheus-stack"]
+                             "kube-prometheus-stack", "loki", "alloy"]
     if profile == "architecture":
-        platform_applications += ["cluster-autoscaler", "loki", "alloy", "velero"]
+        platform_applications += ["cluster-autoscaler", "velero"]
     return {"config": config, "versions": versions, "root": root, "charts": charts,
             "deployment_profile": profile, "production_enabled": prod_enabled,
             "platform_applications": platform_applications,

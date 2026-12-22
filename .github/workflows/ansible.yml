@@ -49,7 +49,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: hoi3dkhoiche-byte/DevOps-retails-shop-gitops
-          ref: a3047f3a074574559625d190e5d5e425e5e72b83
+          ref: e84a949dbb513a69577b9589b46330bf03df1909
           path: .ci-tools/gitops-publish
           token: ${{ secrets.SOURCE_READ_TOKEN || github.token }}
           persist-credentials: false
