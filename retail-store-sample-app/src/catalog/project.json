@@ -22,7 +22,7 @@
       "executor": "nx:run-commands",
       "dependsOn": [],
       "options": {
-        "command": "python3 ../../scripts/ci/checks.py unavailable --service catalog --suite unit"
+        "command": "echo 'No standalone unit suite for catalog'"
       },
       "cache": false
     },

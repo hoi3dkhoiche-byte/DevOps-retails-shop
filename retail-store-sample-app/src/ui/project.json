@@ -35,7 +35,7 @@
       "inputs": ["default"],
       "outputs": ["{projectRoot}/target/surefire-reports"],
       "options": {
-        "command": "python3 ../../scripts/ci/checks.py unavailable --service ui --suite integration"
+        "command": "echo 'No integration suite for ui'"
       }
     },
     "lint": {

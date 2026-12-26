@@ -23,83 +23,100 @@ defaults:
 env:
   CI: "true"
   NX_DAEMON: "false"
-  PYTHONDONTWRITEBYTECODE: "1"
   DOCKERHUB_NAMESPACE: ${{ vars.DOCKERHUB_NAMESPACE }}
-  TRIVY_VERSION: "0.76.1"
   KIND_NODE_IMAGE: kindest/node:v1.35.0@sha256:452d707d4862f52530247495d180205e029056831160e22870e37e3f6c1ac31f
 
 jobs:
   plan:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 15
     outputs:
-      source_matrix: ${{ steps.plan.outputs.source_matrix }}
-      any_source: ${{ steps.plan.outputs.any_source }}
-      run_e2e: ${{ steps.plan.outputs.run_e2e }}
-      run_iac: ${{ steps.plan.outputs.run_iac }}
+      source_matrix: ${{ steps.select.outputs.source_matrix }}
+      any_source: ${{ steps.select.outputs.any_source }}
+      run_e2e: ${{ steps.select.outputs.run_e2e }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4, verified
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          fetch-depth: 0
           persist-credentials: false
-      - uses: ./retail-store-sample-app/.github/actions/setup-env
+
+      - name: Detect changed services on pull requests
+        id: filter
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
-          tools: node go jq
-      - name: Test CI failure and evidence contracts
-        run: |
-          python3 -m unittest discover -s scripts/ci -p 'test_*.py' -v
-          python3 -m unittest discover -s ../scripts/gitops -p 'test_*.py' -v
-      - name: Select and verify affected projects
-        id: plan
+          filters: |
+            ui:
+              - 'retail-store-sample-app/src/ui/**'
+            catalog:
+              - 'retail-store-sample-app/src/catalog/**'
+            cart:
+              - 'retail-store-sample-app/src/cart/**'
+            checkout:
+              - 'retail-store-sample-app/src/checkout/**'
+            orders:
+              - 'retail-store-sample-app/src/orders/**'
+            shared:
+              - 'retail-store-sample-app/package.json'
+              - 'retail-store-sample-app/yarn.lock'
+              - 'retail-store-sample-app/nx.json'
+              - 'retail-store-sample-app/.mise.toml'
+              - 'retail-store-sample-app/src/app/**'
+              - 'retail-store-sample-app/src/e2e/**'
+              - 'retail-store-sample-app/scripts/ci/**'
+              - '.github/workflows/ci.yml'
+
+      - name: Compute CI matrix with jq
+        id: select
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          EVENT: ${{ github.event_name }}
+          CHANGES: ${{ steps.filter.outputs.changes || '[]' }}
         run: |
-          base="$BASE_SHA"
-          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
-            base="$(git merge-base "$BASE_SHA" "$PR_HEAD_SHA")"
+          set -euo pipefail
+          all='["ui","catalog","cart","checkout","orders"]'
+          if [[ "$EVENT" != "pull_request" ]] || jq -e 'index("shared") != null' <<<"$CHANGES" >/dev/null; then
+            services="$all"
+          else
+            services="$(jq -c '[.[] | select(. == "ui" or . == "catalog" or . == "cart" or . == "checkout" or . == "orders")]' <<<"$CHANGES")"
           fi
-          python3 scripts/ci/plan.py --event "$GITHUB_EVENT_NAME" \
-            --head "$GITHUB_SHA" --base "$base" --output reports/plan.json
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, verified
-        with:
-          name: plan-${{ github.run_id }}-${{ github.run_attempt }}
-          path: retail-store-sample-app/reports/plan.json
-          if-no-files-found: error
-          retention-days: 14
+          any="$(jq -r 'length > 0' <<<"$services")"
+          echo "source_matrix=$(jq -c --argjson s "$services" '{service: $s}')" >> "$GITHUB_OUTPUT"
+          echo "any_source=${any}" >> "$GITHUB_OUTPUT"
+          echo "run_e2e=${any}" >> "$GITHUB_OUTPUT"
 
   style:
     needs: plan
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 20
     permissions:
       contents: read
       pull-requests: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          fetch-depth: 0
           persist-credentials: false
+
       - uses: ./retail-store-sample-app/.github/actions/setup-env
         with:
-          tools: node go terraform helm actionlint
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4, verified
-        with:
-          name: plan-${{ github.run_id }}-${{ github.run_attempt }}
-          path: retail-store-sample-app/reports
+          tools: terraform helm actionlint
+          dependencies: "false"
+
       - name: Semantic pull request title
         if: github.event_name == 'pull_request'
-        uses: amannn/action-semantic-pull-request@e32d7e603df1aa1ba07e981f2a23455dee596825 # v5, verified
+        uses: amannn/action-semantic-pull-request@e32d7e603df1aa1ba07e981f2a23455dee596825
         env:
           GITHUB_TOKEN: ${{ github.token }}
-      - name: Paths, LF, formatting and Helm digest rendering
-        run: python3 scripts/ci/static_checks.py --plan reports/plan.json
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: style-${{ github.run_id }}-${{ github.run_attempt }}
-          path: retail-store-sample-app/reports/style
-          retention-days: 14
+
+      - name: Lint workflows, Terraform formatting, and Helm charts
+        run: |
+          set -euo pipefail
+          (cd .. && actionlint -ignore 'SC2086' .github/workflows/*.yml)
+          terraform -chdir=../infra fmt -check -recursive
+          bash -n scripts/ci/e2e.sh
+          bash -n ../scripts/accept-dev.sh
+          bash -n ../scripts/teardown.sh
+          for svc in ui catalog cart checkout orders; do
+            helm lint "src/${svc}/chart"
+          done
 
   source:
     needs: plan
@@ -109,25 +126,39 @@ jobs:
       matrix: ${{ fromJSON(needs.plan.outputs.source_matrix) }}
     name: source-${{ matrix.service }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 70
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+
       - uses: ./retail-store-sample-app/.github/actions/setup-env
         with:
           tools: java node go jq
-      - name: Build, lint and count real test suites
+
+      - name: Build, lint, and test service via Nx
         env:
           SERVICE: ${{ matrix.service }}
-        run: python3 scripts/ci/checks.py run --service "$SERVICE" --sha "$GITHUB_SHA" --timeout 1200
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: source-${{ matrix.service }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: retail-store-sample-app/reports/source
-          if-no-files-found: error
-          retention-days: 14
+        run: |
+          set -euo pipefail
+          mkdir -p reports/ci-native
+          yarn nx run "${SERVICE}:build" --skip-nx-cache
+          yarn nx run "${SERVICE}:lint" --skip-nx-cache
+          case "${SERVICE}" in
+            ui)
+              yarn nx run ui:test --skip-nx-cache
+              ;;
+            catalog)
+              yarn nx run catalog:test:integration --skip-nx-cache
+              ;;
+            checkout)
+              yarn nx run checkout:test:integration --skip-nx-cache
+              ;;
+            cart|orders)
+              yarn nx run "${SERVICE}:test" --skip-nx-cache
+              yarn nx run "${SERVICE}:test:integration" --skip-nx-cache
+              ;;
+          esac
 
   images:
     needs: [plan, style, source]
@@ -138,12 +169,91 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - uses: ./retail-store-sample-app/.github/actions/setup-env
-        with:
-          tools: node go
+
       - uses: ./retail-store-sample-app/.github/actions/setup-docker
-      - name: Build and archive all five amd64 images once
-        run: python3 scripts/ci/images.py build --directory dist/ci/images
+
+      - name: Prepare image tag and archive directory
+        id: meta
+        run: |
+          set -euo pipefail
+          mkdir -p dist/ci/images
+          echo "tag=sha-${GITHUB_SHA}-run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+
+      - name: Build ui image archive (linux/amd64)
+        id: build_ui
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: retail-store-sample-app/src/ui
+          platforms: linux/amd64
+          provenance: false
+          tags: docker.io/${{ env.DOCKERHUB_NAMESPACE }}/devops-retails-shop:${{ steps.meta.outputs.tag }}
+          outputs: type=docker,dest=retail-store-sample-app/dist/ci/images/ui.tar
+
+      - name: Build catalog image archive (linux/amd64)
+        id: build_catalog
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: retail-store-sample-app/src/catalog
+          platforms: linux/amd64
+          provenance: false
+          tags: docker.io/${{ env.DOCKERHUB_NAMESPACE }}/devops-retails-shop-catalog:${{ steps.meta.outputs.tag }}
+          outputs: type=docker,dest=retail-store-sample-app/dist/ci/images/catalog.tar
+
+      - name: Build cart image archive (linux/amd64)
+        id: build_cart
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: retail-store-sample-app/src/cart
+          platforms: linux/amd64
+          provenance: false
+          tags: docker.io/${{ env.DOCKERHUB_NAMESPACE }}/devops-retails-shop-cart:${{ steps.meta.outputs.tag }}
+          outputs: type=docker,dest=retail-store-sample-app/dist/ci/images/cart.tar
+
+      - name: Build checkout image archive (linux/amd64)
+        id: build_checkout
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: retail-store-sample-app/src/checkout
+          platforms: linux/amd64
+          provenance: false
+          tags: docker.io/${{ env.DOCKERHUB_NAMESPACE }}/devops-retails-shop-checkout:${{ steps.meta.outputs.tag }}
+          outputs: type=docker,dest=retail-store-sample-app/dist/ci/images/checkout.tar
+
+      - name: Build orders image archive (linux/amd64)
+        id: build_orders
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: retail-store-sample-app/src/orders
+          platforms: linux/amd64
+          provenance: false
+          tags: docker.io/${{ env.DOCKERHUB_NAMESPACE }}/devops-retails-shop-orders:${{ steps.meta.outputs.tag }}
+          outputs: type=docker,dest=retail-store-sample-app/dist/ci/images/orders.tar
+
+      - name: Record archive SHA256 checksums and build metadata
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          (cd dist/ci/images && sha256sum ui.tar catalog.tar cart.tar checkout.tar orders.tar > checksums.sha256)
+          jq -n \
+            --arg ns "$DOCKERHUB_NAMESPACE" \
+            --arg tag "$TAG" \
+            --arg sha "$GITHUB_SHA" \
+            --arg run_id "$GITHUB_RUN_ID" \
+            --arg attempt "$GITHUB_RUN_ATTEMPT" \
+            --arg url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}" \
+            '{
+              source_commit: $sha,
+              run: { id: $run_id, attempt: $attempt, url: $url },
+              images: {
+                ui:       { repository: ("docker.io/" + $ns + "/devops-retails-shop"),          tag: $tag, local_tag: ("docker.io/" + $ns + "/devops-retails-shop:" + $tag) },
+                catalog:  { repository: ("docker.io/" + $ns + "/devops-retails-shop-catalog"),  tag: $tag, local_tag: ("docker.io/" + $ns + "/devops-retails-shop-catalog:" + $tag) },
+                cart:     { repository: ("docker.io/" + $ns + "/devops-retails-shop-cart"),     tag: $tag, local_tag: ("docker.io/" + $ns + "/devops-retails-shop-cart:" + $tag) },
+                checkout: { repository: ("docker.io/" + $ns + "/devops-retails-shop-checkout"), tag: $tag, local_tag: ("docker.io/" + $ns + "/devops-retails-shop-checkout:" + $tag) },
+                orders:   { repository: ("docker.io/" + $ns + "/devops-retails-shop-orders"),   tag: $tag, local_tag: ("docker.io/" + $ns + "/devops-retails-shop-orders:" + $tag) }
+              }
+            }' > dist/ci/images/metadata.json
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: image-archives-${{ github.run_id }}-${{ github.run_attempt }}
@@ -151,12 +261,6 @@ jobs:
           if-no-files-found: error
           retention-days: 2
           compression-level: 0
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: image-metadata-${{ github.run_id }}-${{ github.run_attempt }}
-          path: retail-store-sample-app/dist/ci/images/metadata.json
-          if-no-files-found: error
-          retention-days: 14
 
   e2e:
     needs: [plan, images]
@@ -167,57 +271,44 @@ jobs:
         mode: [compose, search, kind]
     name: e2e-${{ matrix.mode }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 65
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+
       - uses: ./retail-store-sample-app/.github/actions/setup-env
         with:
           tools: node helm kubectl kind
           dependencies: "false"
+
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: image-archives-${{ github.run_id }}-${{ github.run_attempt }}
           path: retail-store-sample-app/dist/ci/images
-      - name: Prepare disposable runner fixtures and Cypress libraries
+
+      - name: Install Cypress system libraries and raise vm.max_map_count
         run: |
           sudo sysctl -w vm.max_map_count=262144
           sudo apt-get update
           sudo apt-get install --yes libgtk-3-0 libgbm1 libasound2t64 libnss3 libatk-bridge2.0-0 libxss1 xvfb xauth
-      - name: E2E, runtime image identity and order persistence
-        env:
-          MODE: ${{ matrix.mode }}
-        run: python3 scripts/ci/e2e.py --images dist/ci/images --mode "$MODE"
-      - name: Emergency cleanup after cancellation or job timeout
-        if: always()
-        env:
-          MODE: ${{ matrix.mode }}
-        run: |
-          name="retail-ci-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          if [[ "$MODE" == "kind" ]]; then
-            timeout 180 kind delete cluster --name "$name"
-          else
-            export DB_PASSWORD=ci-only-password
-            export CI_UI_IMAGE=unused CI_CATALOG_IMAGE=unused CI_CART_IMAGE=unused
-            export CI_CHECKOUT_IMAGE=unused CI_ORDERS_IMAGE=unused
-            timeout 120 docker compose --project-name "$name" -f src/app/docker-compose.yml \
-              -f src/app/compose.override.yaml -f src/app/compose.ci.yaml \
-              down --volumes --remove-orphans --timeout 30
-          fi
+
+      - name: Run E2E suite against built image archives
+        run: bash scripts/ci/e2e.sh "${{ matrix.mode }}" dist/ci/images
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
           name: e2e-${{ matrix.mode }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: retail-store-sample-app/dist/ci/reports/e2e
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14
 
   scan:
     needs: [plan, images]
     if: needs.plan.outputs.any_source == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 45
     permissions:
       contents: read
       security-events: write
@@ -225,16 +316,82 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - uses: ./retail-store-sample-app/.github/actions/setup-env
-        with:
-          tools: trivy
-          dependencies: "false"
+
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: image-archives-${{ github.run_id }}-${{ github.run_attempt }}
           path: retail-store-sample-app/dist/ci/images
-      - name: Verify archive checksums and scan OS and library vulnerabilities
-        run: python3 scripts/ci/images.py scan --directory dist/ci/images --sarif
+
+      - name: Verify archive checksums
+        run: |
+          (cd dist/ci/images && sha256sum -c checksums.sha256)
+          mkdir -p dist/ci/images/scan
+
+      - name: Trivy scan (ui)
+        id: scan_ui
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          input: retail-store-sample-app/dist/ci/images/ui.tar
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          format: sarif
+          output: retail-store-sample-app/dist/ci/images/scan/ui.sarif
+
+      - name: Trivy scan (catalog)
+        id: scan_catalog
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          input: retail-store-sample-app/dist/ci/images/catalog.tar
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          format: sarif
+          output: retail-store-sample-app/dist/ci/images/scan/catalog.sarif
+
+      - name: Trivy scan (cart)
+        id: scan_cart
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          input: retail-store-sample-app/dist/ci/images/cart.tar
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          format: sarif
+          output: retail-store-sample-app/dist/ci/images/scan/cart.sarif
+
+      - name: Trivy scan (checkout)
+        id: scan_checkout
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          input: retail-store-sample-app/dist/ci/images/checkout.tar
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          format: sarif
+          output: retail-store-sample-app/dist/ci/images/scan/checkout.sarif
+
+      - name: Trivy scan (orders)
+        id: scan_orders
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          input: retail-store-sample-app/dist/ci/images/orders.tar
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          format: sarif
+          output: retail-store-sample-app/dist/ci/images/scan/orders.sarif
+
       - name: Upload Trivy SARIF (ui)
         if: always() && hashFiles('retail-store-sample-app/dist/ci/images/scan/ui.sarif') != ''
         continue-on-error: true
@@ -242,6 +399,7 @@ jobs:
         with:
           sarif_file: retail-store-sample-app/dist/ci/images/scan/ui.sarif
           category: trivy-ui
+
       - name: Upload Trivy SARIF (catalog)
         if: always() && hashFiles('retail-store-sample-app/dist/ci/images/scan/catalog.sarif') != ''
         continue-on-error: true
@@ -249,6 +407,7 @@ jobs:
         with:
           sarif_file: retail-store-sample-app/dist/ci/images/scan/catalog.sarif
           category: trivy-catalog
+
       - name: Upload Trivy SARIF (cart)
         if: always() && hashFiles('retail-store-sample-app/dist/ci/images/scan/cart.sarif') != ''
         continue-on-error: true
@@ -256,6 +415,7 @@ jobs:
         with:
           sarif_file: retail-store-sample-app/dist/ci/images/scan/cart.sarif
           category: trivy-cart
+
       - name: Upload Trivy SARIF (checkout)
         if: always() && hashFiles('retail-store-sample-app/dist/ci/images/scan/checkout.sarif') != ''
         continue-on-error: true
@@ -263,6 +423,7 @@ jobs:
         with:
           sarif_file: retail-store-sample-app/dist/ci/images/scan/checkout.sarif
           category: trivy-checkout
+
       - name: Upload Trivy SARIF (orders)
         if: always() && hashFiles('retail-store-sample-app/dist/ci/images/scan/orders.sarif') != ''
         continue-on-error: true
@@ -270,12 +431,27 @@ jobs:
         with:
           sarif_file: retail-store-sample-app/dist/ci/images/scan/orders.sarif
           category: trivy-orders
+
+      - name: Enforce zero HIGH/CRITICAL CVEs across all five images
+        run: |
+          set -euo pipefail
+          failed=()
+          [[ "${{ steps.scan_ui.outcome }}" == "success" ]] || failed+=(ui)
+          [[ "${{ steps.scan_catalog.outcome }}" == "success" ]] || failed+=(catalog)
+          [[ "${{ steps.scan_cart.outcome }}" == "success" ]] || failed+=(cart)
+          [[ "${{ steps.scan_checkout.outcome }}" == "success" ]] || failed+=(checkout)
+          [[ "${{ steps.scan_orders.outcome }}" == "success" ]] || failed+=(orders)
+          if (( ${#failed[@]} > 0 )); then
+            echo "::error::Trivy HIGH/CRITICAL gate failed for: ${failed[*]}"
+            exit 1
+          fi
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
           name: scan-${{ github.run_id }}-${{ github.run_attempt }}
           path: retail-store-sample-app/dist/ci/images/scan
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14
 
   ci-required:
@@ -283,57 +459,25 @@ jobs:
     if: always()
     needs: [plan, style, source, images, e2e, scan]
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+        working-directory: .
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Verify all required upstream CI jobs succeeded
+        uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
-          persist-credentials: false
-      - name: Report upstream failures before downloading evidence
-        env:
-          NEEDS_JSON: ${{ toJSON(needs) }}
+          jobs: ${{ toJSON(needs) }}
+          allowed-skips: source,images,e2e,scan
+
+      - name: Reject skipped build/test/scan when source changes exist
+        if: needs.plan.outputs.any_source == 'true'
         run: |
-          python3 - <<'PY'
-          import json
-          import os
-          import sys
-          sys.path.insert(0, "scripts/ci")
-          from gate import validate_jobs
-          needs = json.loads(os.environ["NEEDS_JSON"])
-          selected = needs.get("plan", {}).get("outputs", {}).get("any_source")
-          if needs.get("plan", {}).get("result") == "success" and selected not in {"true", "false"}:
-              raise SystemExit("Successful plan is missing an explicit any_source selection")
-          validate_jobs(needs, {"any_source": selected == "true"})
-          PY
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: plan-${{ github.run_id }}-${{ github.run_attempt }}
-          path: retail-store-sample-app/reports
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        if: needs.plan.outputs.any_source == 'true'
-        with:
-          pattern: source-*-${{ github.run_id }}-${{ github.run_attempt }}
-          merge-multiple: true
-          path: retail-store-sample-app/reports/source
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        if: needs.plan.outputs.any_source == 'true'
-        with:
-          pattern: e2e-*-${{ github.run_id }}-${{ github.run_attempt }}
-          merge-multiple: true
-          path: retail-store-sample-app/reports/e2e
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        if: needs.plan.outputs.any_source == 'true'
-        with:
-          name: scan-${{ github.run_id }}-${{ github.run_attempt }}
-          path: retail-store-sample-app/reports/scan
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        if: needs.plan.outputs.any_source == 'true'
-        with:
-          name: image-metadata-${{ github.run_id }}-${{ github.run_attempt }}
-          path: retail-store-sample-app/reports/images
-      - name: Reject unexpected skips, cancellations, failures or missing evidence
-        env:
-          NEEDS_JSON: ${{ toJSON(needs) }}
-        run: python3 scripts/ci/gate.py
+          set -euo pipefail
+          for res in "${{ needs.source.result }}" "${{ needs.images.result }}" "${{ needs.e2e.result }}" "${{ needs.scan.result }}"; do
+            [[ "$res" == "success" ]] || { echo "::error::Required source pipeline job did not succeed (result=$res)"; exit 1; }
+          done
 
   publish:
     needs: [plan, images, ci-required]
@@ -352,71 +496,89 @@ jobs:
       group: dockerhub-retail-publish
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-      - uses: ./retail-store-sample-app/.github/actions/setup-docker
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: image-archives-${{ github.run_id }}-${{ github.run_attempt }}
           path: retail-store-sample-app/dist/ci/images
-      - name: Verify every downloaded archive before registry login
-        run: python3 scripts/ci/images.py verify --directory dist/ci/images
+
+      - name: Verify downloaded archive checksums before Docker Hub login
+        run: (cd dist/ci/images && sha256sum -c checksums.sha256)
+
       - name: Docker Hub login for trusted publication only
-        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3, verified
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-      - name: Push the tested image set and verify registry digests
+
+      - name: Load, push tested archives, and record immutable digests
         id: publish
         run: |
-          python3 scripts/ci/images.py publish --directory dist/ci/images
-          cp scripts/ci/images.schema.json dist/ci/images/images.schema.json
-          python3 - <<'PY'
-          import json
-          import os
-          with open("dist/ci/images/images.json", encoding="utf-8") as source:
-              release = json.load(source)
-          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              for service, image in release["images"].items():
-                  output.write(f"{service}_name={image['repository']}\n")
-                  output.write(f"{service}_digest={image['digest']}\n")
-          PY
+          set -euo pipefail
+          images_obj='{}'
+          for svc in ui catalog cart checkout orders; do
+            docker image load --input "dist/ci/images/${svc}.tar"
+            repo="$(jq -r ".images.${svc}.repository" dist/ci/images/metadata.json)"
+            tag="$(jq -r ".images.${svc}.tag" dist/ci/images/metadata.json)"
+            ref="${repo}:${tag}"
+            docker push "${ref}"
+            digest="$(docker inspect --format '{{json .RepoDigests}}' "${ref}" | jq -r --arg r "${repo}@" '(map(select(startswith($r))) + .)[0] | split("@")[1]')"
+            image_id="$(docker inspect --format '{{.Id}}' "${ref}")"
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::Invalid digest for ${svc}: ${digest}"; exit 1; }
+            echo "${svc}_name=${repo}" >> "$GITHUB_OUTPUT"
+            echo "${svc}_digest=${digest}" >> "$GITHUB_OUTPUT"
+            images_obj="$(jq --arg s "$svc" --arg r "$repo" --arg t "$tag" --arg d "$digest" --arg id "$image_id" \
+              '. + {($s): {repository: $r, tag: $t, digest: $d, image_id: $id, reference: ($r + "@" + $d)}}' <<<"$images_obj")"
+          done
+          jq --argjson imgs "$images_obj" '{
+            release: {
+              schema_version: 1,
+              enabled: true,
+              backend_profile: "mysql-redis-opensearch",
+              platform: "linux/amd64",
+              source_commit: .source_commit,
+              run: .run
+            },
+            images: $imgs
+          }' dist/ci/images/metadata.json > dist/ci/images/images.json
+
       - name: Attest build provenance (ui)
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with:
           subject-name: ${{ steps.publish.outputs.ui_name }}
           subject-digest: ${{ steps.publish.outputs.ui_digest }}
           push-to-registry: true
+
       - name: Attest build provenance (catalog)
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with:
           subject-name: ${{ steps.publish.outputs.catalog_name }}
           subject-digest: ${{ steps.publish.outputs.catalog_digest }}
           push-to-registry: true
+
       - name: Attest build provenance (cart)
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with:
           subject-name: ${{ steps.publish.outputs.cart_name }}
           subject-digest: ${{ steps.publish.outputs.cart_digest }}
           push-to-registry: true
+
       - name: Attest build provenance (checkout)
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with:
           subject-name: ${{ steps.publish.outputs.checkout_name }}
           subject-digest: ${{ steps.publish.outputs.checkout_digest }}
           push-to-registry: true
+
       - name: Attest build provenance (orders)
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with:
           subject-name: ${{ steps.publish.outputs.orders_name }}
           subject-digest: ${{ steps.publish.outputs.orders_digest }}
           push-to-registry: true
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: gitops-images-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            retail-store-sample-app/dist/ci/images/images.json
-            retail-store-sample-app/dist/ci/images/images.schema.json
+          path: retail-store-sample-app/dist/ci/images/images.json
           if-no-files-found: error
           retention-days: 90

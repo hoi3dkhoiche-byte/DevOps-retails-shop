@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       expected_dev_commit:
-        description: Full source commit SHA accepted in dev and to promote to production
+        description: Full 40-char source commit SHA accepted in dev and to promote to production
         required: true
         type: string
 
@@ -32,49 +32,29 @@ jobs:
       enabled: ${{ steps.configuration.outputs.enabled }}
       auth_mode: ${{ steps.configuration.outputs.auth_mode }}
     steps:
-      - name: Report GitOps setup without exposing token values
+      - name: Check GitOps enablement and auth configuration
         id: configuration
         env:
           GITOPS_ENABLED: ${{ vars.GITOPS_ENABLED }}
-          HAS_GITOPS_APP_ID: ${{ vars.GITOPS_APP_ID != '' }}
-          HAS_GITOPS_APP_KEY: ${{ secrets.GITOPS_APP_PRIVATE_KEY != '' }}
-          HAS_GITOPS_TOKEN: ${{ secrets.GITOPS_TOKEN != '' }}
-        shell: bash
+          HAS_APP: ${{ vars.GITOPS_APP_ID != '' && secrets.GITOPS_APP_PRIVATE_KEY != '' }}
+          HAS_PAT: ${{ secrets.GITOPS_TOKEN != '' }}
         run: |
           set -euo pipefail
-          echo '## GitOps configuration' >> "$GITHUB_STEP_SUMMARY"
-          if [[ "$GITOPS_ENABLED" != '' && "$GITOPS_ENABLED" != 'false' && "$GITOPS_ENABLED" != 'true' ]]; then
-            echo 'GITOPS_ENABLED must be true, false, or unset.' >> "$GITHUB_STEP_SUMMARY"
-            echo '::error::GITOPS_ENABLED must be true, false, or unset.'
+          if [[ "$GITOPS_ENABLED" != "true" ]]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "auth_mode=disabled" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ "$HAS_APP" == "true" ]]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "auth_mode=github-app" >> "$GITHUB_OUTPUT"
+          elif [[ "$HAS_PAT" == "true" ]]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "auth_mode=pat" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::GITOPS_ENABLED=true requires GITOPS_APP_ID + GITOPS_APP_PRIVATE_KEY (or GITOPS_TOKEN)."
             exit 1
           fi
-          if [[ "$GITOPS_ENABLED" != 'true' ]]; then
-            echo 'enabled=false' >> "$GITHUB_OUTPUT"
-            echo 'auth_mode=disabled' >> "$GITHUB_OUTPUT"
-            echo 'GitOps image PR automation is disabled. Set Variable GITOPS_ENABLED=true and configure GitHub App (Variable GITOPS_APP_ID + Secret GITOPS_APP_PRIVATE_KEY, preferred) or legacy Secret GITOPS_TOKEN to enable it. Application CI and Docker Hub publication are separate.' >> "$GITHUB_STEP_SUMMARY"
-            echo '::notice::GitOps PR automation disabled; see the configuration summary.'
-            exit 0
-          fi
-          if [[ "$HAS_GITOPS_APP_ID" == 'true' && "$HAS_GITOPS_APP_KEY" == 'true' ]]; then
-            echo 'enabled=true' >> "$GITHUB_OUTPUT"
-            echo 'auth_mode=github-app' >> "$GITHUB_OUTPUT"
-            echo 'Authentication mode: **GitHub App** (short-lived installation token scoped strictly to `hoi3dkhoiche-byte/DevOps-retails-shop-gitops`). Production still requires a manually selected, accepted dev release; no AWS apply is triggered.' >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          if [[ "$HAS_GITOPS_APP_ID" == 'true' || "$HAS_GITOPS_APP_KEY" == 'true' ]]; then
-            echo 'Incomplete GitHub App configuration: both Variable GITOPS_APP_ID and Secret GITOPS_APP_PRIVATE_KEY must be set together.' >> "$GITHUB_STEP_SUMMARY"
-            echo '::error::Set both Variable GITOPS_APP_ID and Secret GITOPS_APP_PRIVATE_KEY for GitHub App authentication.'
-            exit 1
-          fi
-          if [[ "$HAS_GITOPS_TOKEN" == 'true' ]]; then
-            echo 'enabled=true' >> "$GITHUB_OUTPUT"
-            echo 'auth_mode=pat' >> "$GITHUB_OUTPUT"
-            echo 'Authentication mode: **legacy GITOPS_TOKEN PAT** (fallback). Consider migrating to GitHub App authentication (`GITOPS_APP_ID` + `GITOPS_APP_PRIVATE_KEY`). Production still requires a manually selected, accepted dev release; no AWS apply is triggered.' >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          echo 'GitOps is enabled but no credentials are configured. Set Variable GITOPS_APP_ID + Secret GITOPS_APP_PRIVATE_KEY (preferred) or legacy Secret GITOPS_TOKEN scoped to DevOps-retails-shop-gitops with Contents and Pull requests read/write.' >> "$GITHUB_STEP_SUMMARY"
-          echo '::error::GITOPS_ENABLED=true requires GitHub App credentials (GITOPS_APP_ID + GITOPS_APP_PRIVATE_KEY) or Secret GITOPS_TOKEN.'
-          exit 1
 
   dev-pr:
     needs: configuration
@@ -90,10 +70,6 @@ jobs:
       group: retail-gitops-dev
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          ref: main
-          persist-credentials: false
       - name: Mint short-lived GitHub App token for GitOps repository
         id: app-token
         if: needs.configuration.outputs.auth_mode == 'github-app'
@@ -103,11 +79,50 @@ jobs:
           private-key: ${{ secrets.GITOPS_APP_PRIVATE_KEY }}
           owner: hoi3dkhoiche-byte
           repositories: DevOps-retails-shop-gitops
-      - name: Validate complete CI attempt and propose dev digests
-        env:
-          SOURCE_TOKEN: ${{ github.token }}
-          GITOPS_TOKEN: ${{ needs.configuration.outputs.auth_mode == 'github-app' && steps.app-token.outputs.token || secrets.GITOPS_TOKEN }}
-        run: python3 scripts/gitops/release.py dev
+
+      - name: Download published image digests from Retail CI
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
+          name: gitops-images-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}
+          path: ci-release
+
+      - name: Checkout GitOps repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: hoi3dkhoiche-byte/DevOps-retails-shop-gitops
+          ref: main
+          path: gitops
+          token: ${{ steps.app-token.outputs.token || secrets.GITOPS_TOKEN }}
+
+      - name: Validate and update environments/dev/images.yaml with jq
+        id: update
+        run: |
+          set -euo pipefail
+          jq -e '
+            .release.enabled == true and
+            (.release.source_commit | test("^[0-9a-f]{40}$")) and
+            ((.images | keys | sort) == ["cart","catalog","checkout","orders","ui"]) and
+            ([.images[] | .digest | test("^sha256:[0-9a-f]{64}$")] | all)
+          ' ci-release/images.json >/dev/null
+          jq -S . ci-release/images.json > gitops/environments/dev/images.yaml
+          short_sha="$(jq -r '.release.source_commit[:12]' ci-release/images.json)"
+          echo "short_sha=${short_sha}" >> "$GITHUB_OUTPUT"
+
+      - name: Open Pull Request in GitOps repository
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        with:
+          path: gitops
+          token: ${{ steps.app-token.outputs.token || secrets.GITOPS_TOKEN }}
+          base: main
+          branch: automation/retail-dev-images-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}
+          commit-message: "chore(dev): deploy ${{ steps.update.outputs.short_sha }} (CI ${{ github.event.workflow_run.id }}/${{ github.event.workflow_run.run_attempt }})"
+          title: "chore(dev): deploy ${{ steps.update.outputs.short_sha }} (CI ${{ github.event.workflow_run.id }}/${{ github.event.workflow_run.run_attempt }})"
+          body: |
+            Deploy the verified five-image `@sha256` release from `${{ steps.update.outputs.short_sha }}`.
+
+            Merge after `GitOps validation` passes to let Argo CD sync `retail-dev`.
 
   prod-pr:
     needs: configuration
@@ -121,10 +136,6 @@ jobs:
       group: retail-gitops-prod
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          ref: main
-          persist-credentials: false
       - name: Mint short-lived GitHub App token for GitOps repository
         id: app-token
         if: needs.configuration.outputs.auth_mode == 'github-app'
@@ -134,8 +145,42 @@ jobs:
           private-key: ${{ secrets.GITOPS_APP_PRIVATE_KEY }}
           owner: hoi3dkhoiche-byte
           repositories: DevOps-retails-shop-gitops
-      - name: Propose the exact image set accepted in dev
+
+      - name: Checkout GitOps repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: hoi3dkhoiche-byte/DevOps-retails-shop-gitops
+          ref: main
+          path: gitops
+          token: ${{ steps.app-token.outputs.token || secrets.GITOPS_TOKEN }}
+
+      - name: Verify dev acceptance proof and promote to prod
+        id: promote
         env:
-          GITOPS_TOKEN: ${{ needs.configuration.outputs.auth_mode == 'github-app' && steps.app-token.outputs.token || secrets.GITOPS_TOKEN }}
-          EXPECTED_DEV_COMMIT: ${{ inputs.expected_dev_commit }}
-        run: python3 scripts/gitops/release.py prod --expected-dev-commit "$EXPECTED_DEV_COMMIT"
+          EXPECTED_SHA: ${{ inputs.expected_dev_commit }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::expected_dev_commit must be a 40-char SHA"; exit 1; }
+          jq -e --arg sha "$EXPECTED_SHA" --slurpfile acc gitops/environments/dev/accepted.json '
+            .release.source_commit == $sha and
+            $acc[0].source_commit == $sha and
+            $acc[0].checks.ready == true and
+            ([.images | to_entries[] | .value.reference == $acc[0].images[.key]] | all)
+          ' gitops/environments/dev/images.yaml >/dev/null
+          cp gitops/environments/dev/images.yaml gitops/environments/prod/images.yaml
+          cp gitops/environments/dev/accepted.json gitops/environments/prod/accepted.json
+          echo "short_sha=${EXPECTED_SHA:0:12}" >> "$GITHUB_OUTPUT"
+
+      - name: Open Production promotion Pull Request
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        with:
+          path: gitops
+          token: ${{ steps.app-token.outputs.token || secrets.GITOPS_TOKEN }}
+          base: main
+          branch: automation/retail-prod-promote-${{ steps.promote.outputs.short_sha }}
+          commit-message: "chore(prod): promote verified dev release ${{ steps.promote.outputs.short_sha }}"
+          title: "chore(prod): promote verified dev release ${{ steps.promote.outputs.short_sha }}"
+          body: |
+            Promote verified `retail-dev` release `${{ steps.promote.outputs.short_sha }}` (backed by `accepted.json`) to `retail-prod`.
+
+            After merge, manually sync and promote Blue/Green in Argo CD.

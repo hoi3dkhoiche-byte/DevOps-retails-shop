@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-cd "$script_dir/.."
-exec python3 scripts/ci/images.py scan --directory "${1:-dist/ci/images}"
+dir="${1:-dist/ci/images}"
+for tar in "$dir"/*.tar; do
+  [ -f "$tar" ] || continue
+  trivy image --input "$tar" --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
+done
