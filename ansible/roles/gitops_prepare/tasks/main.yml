@@ -6,36 +6,36 @@
       - retail_activate_candidate | default(false) is boolean
     fail_msg: Use a boolean retail_activate_candidate and run without --check to write a local candidate.
 
-- name: Render and verify an isolated GitOps candidate
-  ansible.builtin.command:
-    argv: >-
-      {{ [ansible_playbook_python, retail_source_dir + '/ansible/helpers/prepare_candidate.py',
-          '--source-dir', retail_source_dir, '--gitops-dir', retail_gitops_dir,
-          '--local-dir', retail_local_dir, '--candidate-dir', retail_candidate_dir,
-          '--terraform-output', retail_terraform_output]
-         + (['--activate'] if (retail_activate_candidate | default(false) | bool) else []) }}
-    chdir: "{{ retail_source_dir }}"
-  environment: "{{ retail_aws_environment }}"
-  register: gitops_prepare_gitops_candidate_command
-  failed_when: false
-  changed_when: (gitops_prepare_gitops_candidate_command.stdout | from_json).changed | default(false) | bool
-  no_log: true
-
-- name: Record the verified local GitOps candidate
+- name: Load central project configuration
   ansible.builtin.set_fact:
-    gitops_prepare_gitops_candidate: "{{ gitops_prepare_gitops_candidate_command.stdout | from_json }}"
+    gitops_prepare_project: "{{ lookup('ansible.builtin.file', retail_source_dir ~ '/project.yaml') | from_yaml }}"
 
-- name: Require successful preparation before presenting a candidate
-  ansible.builtin.assert:
-    that:
-      - gitops_prepare_gitops_candidate_command.rc | int == 0
-      - gitops_prepare_gitops_candidate.status == 'prepared'
-    fail_msg: "{{ gitops_prepare_gitops_candidate.error | default('GitOps preparation failed; inspect the local helper') }}"
+- name: Ensure isolated GitOps candidate directory exists
+  ansible.builtin.file:
+    path: "{{ retail_candidate_dir }}"
+    state: directory
+    mode: "0700"
+
+- name: Render config.yaml into the isolated GitOps candidate directory
+  ansible.builtin.template:
+    src: config.yaml.j2
+    dest: "{{ retail_candidate_dir }}/config.yaml"
+    mode: "0600"
+
+- name: Lint bootstrap Helm chart against rendered candidate config.yaml
+  ansible.builtin.command:
+    argv:
+      - helm
+      - lint
+      - "{{ retail_gitops_dir }}/bootstrap"
+      - -f
+      - "{{ retail_candidate_dir }}/config.yaml"
+      - -f
+      - "{{ retail_gitops_dir }}/versions.yaml"
+  changed_when: false
 
 - name: Explain the GitOps candidate result
   ansible.builtin.debug:
     msg: >-
-      GitOps candidate: {{ gitops_prepare_gitops_candidate.candidate_dir }}.
-      deployment.enabled={{ gitops_prepare_gitops_candidate.deployment_enabled | bool }}.
-      Review this local copy before publishing any GitOps changes.
-      No active checkout, remote repository or Kubernetes resource was changed.
+      Rendered {{ retail_candidate_dir }}/config.yaml (deployment.enabled={{ retail_activate_candidate | default(false) | bool }}).
+      Review and open a PR into the GitOps repository before bootstrapping Argo CD.

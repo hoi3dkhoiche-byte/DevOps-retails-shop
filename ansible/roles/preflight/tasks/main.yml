@@ -6,30 +6,139 @@
       - retail_require_output_receipt is boolean
     fail_msg: Use a supported preflight phase and a boolean retail_require_output_receipt.
 
-- name: Build the read-only preflight arguments
-  ansible.builtin.set_fact:
-    preflight_preflight_argv: >-
-      {{ [ansible_playbook_python, retail_source_dir ~ '/ansible/helpers/check_target.py',
-          '--phase', retail_preflight_phase,
-          '--source-dir', retail_source_dir, '--gitops-dir', retail_gitops_dir,
-          '--region', retail_region, '--cluster-name', retail_cluster_name]
-         + (['--account-id', retail_account_id] if retail_preflight_phase != 'offline' else [])
-         + (['--terraform-output', retail_terraform_output,
-             '--terraform-metadata', retail_terraform_metadata,
-             '--kube-context', retail_kube_context, '--kubeconfig', retail_kubeconfig]
-            if retail_preflight_phase == 'cluster' else [])
-         + (['--allow-manual-outputs']
-            if retail_preflight_phase == 'cluster' and not retail_require_output_receipt else []) }}
+- name: Check core project and GitOps files exist
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - "{{ retail_source_dir }}/project.yaml"
+    - "{{ retail_gitops_dir }}/config.yaml"
+    - "{{ retail_gitops_dir }}/versions.yaml"
+    - "{{ retail_gitops_dir }}/argocd/retail-root.yaml"
+  register: preflight_required_files
 
-- name: Check metadata, AWS identity and the live EKS target before any changes
-  ansible.builtin.command:
-    argv: "{{ preflight_preflight_argv }}"
-  environment: "{{ retail_aws_environment }}"
-  register: preflight_preflight_result
-  changed_when: false
-  # This helper only reads files and calls STS/DescribeCluster; it also runs in --check.
-  check_mode: false
+- name: Assert core project and GitOps files are present
+  ansible.builtin.assert:
+    that:
+      - item.stat.exists
+      - item.stat.isreg
+    fail_msg: "Missing required file: {{ item.item }}"
+  loop: "{{ preflight_required_files.results }}"
+  loop_control:
+    label: "{{ item.item | basename }}"
 
-- name: Expose the validated target metadata for subsequent roles  # noqa var-naming[no-role-prefix]
+- name: Set offline target metadata
   ansible.builtin.set_fact:
-    retail_target: "{{ preflight_preflight_result.stdout | from_json }}"
+    retail_target:  # noqa var-naming[no-role-prefix]
+      phase: offline
+      region: "{{ retail_region }}"
+      cluster_name: "{{ retail_cluster_name }}"
+  when: retail_preflight_phase == 'offline'
+
+- name: Verify live AWS account identity and cluster outputs
+  when: retail_preflight_phase in ['account', 'cluster']
+  block:
+    - name: Require a 12-digit AWS account ID
+      ansible.builtin.assert:
+        that:
+          - retail_account_id | string is match('^[0-9]{12}$')
+        fail_msg: Supply a valid 12-digit retail_account_id before contacting AWS.
+
+    - name: Verify active AWS STS identity matches expected account
+      ansible.builtin.command:
+        argv:
+          - aws
+          - sts
+          - get-caller-identity
+          - --output
+          - json
+      environment: "{{ retail_aws_environment }}"
+      register: preflight_sts_identity
+      changed_when: false
+      check_mode: false
+
+    - name: Assert active AWS account matches retail_account_id
+      ansible.builtin.assert:
+        that:
+          - (preflight_sts_identity.stdout | from_json).Account | string == retail_account_id | string
+        fail_msg: Active AWS credentials belong to a different account than retail_account_id.
+
+    - name: Set account-phase target metadata
+      ansible.builtin.set_fact:
+        retail_target:  # noqa var-naming[no-role-prefix]
+          phase: account
+          account_id: "{{ retail_account_id | string }}"
+          region: "{{ retail_region }}"
+          cluster_name: "{{ retail_cluster_name }}"
+      when: retail_preflight_phase == 'account'
+
+- name: Validate Terraform outputs and live EKS cluster endpoint
+  when: retail_preflight_phase == 'cluster'
+  block:
+    - name: Stat Terraform outputs file and compute SHA256
+      ansible.builtin.stat:
+        path: "{{ retail_terraform_output }}"
+        checksum_algorithm: sha256
+      register: preflight_outputs_stat
+
+    - name: Require Terraform outputs JSON
+      ansible.builtin.assert:
+        that:
+          - preflight_outputs_stat.stat.exists
+        fail_msg: "Missing Terraform outputs file: {{ retail_terraform_output }}"
+
+    - name: Load Terraform outputs JSON
+      ansible.builtin.set_fact:
+        preflight_tf_outputs: "{{ lookup('ansible.builtin.file', retail_terraform_output) | from_json }}"
+
+    - name: Verify Terraform metadata receipt checksum when required
+      when: retail_require_output_receipt | bool
+      block:
+        - name: Load Terraform metadata receipt
+          ansible.builtin.set_fact:
+            preflight_tf_metadata: "{{ lookup('ansible.builtin.file', retail_terraform_metadata) | from_json }}"
+
+        - name: Assert outputs SHA256 matches Terraform metadata receipt
+          ansible.builtin.assert:
+            that:
+              - preflight_tf_metadata.outputs_sha256 == preflight_outputs_stat.stat.checksum
+              - preflight_tf_metadata.account_id | string == retail_account_id | string
+              - preflight_tf_metadata.cluster_name == retail_cluster_name
+            fail_msg: Terraform outputs checksum or target metadata does not match receipt.
+
+    - name: Describe live EKS cluster
+      ansible.builtin.command:
+        argv:
+          - aws
+          - eks
+          - describe-cluster
+          - --region
+          - "{{ retail_region }}"
+          - --name
+          - "{{ retail_cluster_name }}"
+          - --output
+          - json
+      environment: "{{ retail_aws_environment }}"
+      register: preflight_eks_describe
+      changed_when: false
+      check_mode: false
+
+    - name: Assert live EKS cluster matches Terraform outputs
+      ansible.builtin.assert:
+        that:
+          - (preflight_eks_describe.stdout | from_json).cluster.status == 'ACTIVE'
+          - (preflight_eks_describe.stdout | from_json).cluster.endpoint == preflight_tf_outputs.cluster_endpoint
+          - preflight_tf_outputs.account_id | string == retail_account_id | string
+          - preflight_tf_outputs.cluster_name == retail_cluster_name
+        fail_msg: Live EKS cluster is not ACTIVE or endpoint differs from Terraform outputs.
+
+    - name: Expose validated cluster target metadata for subsequent roles
+      ansible.builtin.set_fact:
+        retail_target:  # noqa var-naming[no-role-prefix]
+          phase: cluster
+          account_id: "{{ retail_account_id | string }}"
+          region: "{{ retail_region }}"
+          cluster_name: "{{ retail_cluster_name }}"
+          cluster_endpoint: "{{ preflight_tf_outputs.cluster_endpoint }}"
+          deployment_profile: "{{ preflight_tf_outputs.deployment_profile | default('lab') }}"
+          production_workers_enabled: "{{ preflight_tf_outputs.production_workers_enabled | default(true) | bool }}"
+          outputs: "{{ preflight_tf_outputs }}"

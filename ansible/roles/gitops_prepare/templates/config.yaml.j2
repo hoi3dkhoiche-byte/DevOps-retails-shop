@@ -1,0 +1,41 @@
+gitopsRepo: https://github.com/{{ gitops_prepare_project.gitops_repo }}.git
+gitopsRevision: main
+deployment:
+  enabled: {{ retail_activate_candidate | default(false) | bool | lower }}
+deploymentProfile: {{ retail_target.outputs.deployment_profile | default('lab') }}
+production:
+  enabled: {{ retail_target.outputs.production_workers_enabled | default(true) | bool | lower }}
+sourceRepo: https://github.com/{{ gitops_prepare_project.source_repo }}.git
+repositoryCredentials:
+  enabled: false
+  urlPrefix: https://github.com/{{ gitops_prepare_project.gitops_repo.split('/')[0] }}/
+region: {{ retail_region }}
+clusterName: {{ retail_target.outputs.cluster_name }}
+vpcId: {{ retail_target.outputs.vpc_id }}
+accountId: '{{ retail_target.outputs.account_id }}'
+nodeSecurityGroupId: {{ retail_target.outputs.node_security_group_id }}
+ordersSecurityGroupId: {{ retail_target.outputs.orders_security_group_id }}
+domain: '{{ retail_target.outputs.domain | default("") }}'
+certificateArn: '{{ retail_target.outputs.certificate_arn | default("") }}'
+adminCidrs:
+{% for cidr in retail_target.outputs.admin_cidrs %}
+  - {{ cidr }}
+{% endfor %}
+roles:
+{% for key, arn in retail_target.outputs.workload_roles | dictsort %}
+  {{ key }}: {{ arn }}
+{% endfor %}
+buckets:
+{% for key, bucket in retail_target.outputs.buckets | dictsort %}
+  {{ key }}: {{ bucket }}
+{% endfor %}
+publicCidrs:
+  - 10.0.10.0/24
+  - 10.0.20.0/24
+  - 10.0.30.0/24
+dataCidrs:
+  - 10.0.100.0/24
+  - 10.0.110.0/24
+  - 10.0.120.0/24
+alerting:
+  enabled: false

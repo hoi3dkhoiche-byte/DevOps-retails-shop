@@ -1,33 +1,30 @@
 ---
-- name: Check that the GitOps configuration is activated
-  ansible.builtin.command:
-    argv:
-      - "{{ ansible_playbook_python }}"
-      - "{{ retail_gitops_dir }}/scripts/prepare.py"
-      - --check
-  changed_when: false
+- name: Load canonical GitOps configuration and root Application
+  ansible.builtin.set_fact:
+    verification_gitops_config: "{{ lookup('ansible.builtin.file', retail_gitops_dir ~ '/config.yaml') | from_yaml }}"
+    verification_root_app: "{{ lookup('ansible.builtin.file', retail_gitops_dir ~ '/argocd/retail-root.yaml') | from_yaml }}"
 
-- name: Validate the canonical GitOps contract without changing the cluster
-  ansible.builtin.command:
-    argv:
-      - "{{ ansible_playbook_python }}"
-      - "{{ retail_source_dir }}/ansible/helpers/bootstrap_guard.py"
-      - --gitops-dir
-      - "{{ retail_gitops_dir }}"
-      - --account-id
-      - "{{ retail_account_id }}"
-      - --region
-      - "{{ retail_region }}"
-      - --cluster-name
-      - "{{ retail_cluster_name }}"
-      - --deployment-profile
-      - "{{ retail_target.deployment_profile }}"
-  register: verification_verification_guard
-  changed_when: false
+- name: Validate GitOps activation and target match before verification
+  ansible.builtin.assert:
+    that:
+      - verification_gitops_config.deployment.enabled | default(false) | bool
+      - verification_gitops_config.accountId | string == retail_account_id | string
+      - verification_gitops_config.region == retail_region
+      - verification_gitops_config.clusterName == retail_cluster_name
+      - verification_gitops_config.gitopsRevision == 'main'
+      - verification_gitops_config.deploymentProfile | default('architecture') == retail_target.deployment_profile
+    fail_msg: GitOps config.yaml is disabled or does not match the checked AWS target.
 
 - name: Load expected GitOps Applications
   ansible.builtin.set_fact:
-    verification_verification_contract: "{{ verification_verification_guard.stdout | from_json }}"
+    verification_verification_contract:
+      root: "{{ verification_root_app }}"
+      production_enabled: "{{ verification_gitops_config.production.enabled | default(true) | bool }}"
+      platform_applications: >-
+        {{ ['argo-rollouts', 'aws-load-balancer-controller', 'external-secrets', 'metrics-server',
+            'kube-prometheus-stack', 'loki', 'alloy']
+           + (['cluster-autoscaler', 'velero']
+              if (verification_gitops_config.deploymentProfile | default('architecture')) == 'architecture' else []) }}
     verification_prod_node_names: []
     verification_prod_release_enabled: false
     verification_expected_dev_applications:
@@ -259,22 +256,21 @@
   loop_control:
     label: "{{ item.item }}"
 
-- name: Verify actual runtime image IDs against immutable CI evidence
-  ansible.builtin.command:
-    argv:
-      - "{{ ansible_playbook_python }}"
-      - "{{ retail_source_dir }}/ansible/helpers/verify_pods.py"
-    stdin: "{{ {'images': verification_verification_release.images, 'results': verification_verified_dev_pods.results} | to_json }}"
-  no_log: true
-  register: verification_verified_runtime_images
-  changed_when: false
-  failed_when: false
-
-- name: Require runtime image identity verification to pass
+- name: Verify dev container runtime imageIDs match CI digest or config ID
   ansible.builtin.assert:
     that:
-      - verification_verified_runtime_images.rc == 0
-    fail_msg: "{{ verification_verified_runtime_images.stderr | default('Runtime image identity verification failed.') }}"
+      - >-
+        item.resources | rejectattr('metadata.deletionTimestamp', 'defined')
+        | map(attribute='status.containerStatuses', default=[]) | flatten
+        | selectattr('ready', 'equalto', true)
+        | map(attribute='imageID', default='')
+        | select('search', verification_verification_release.images[item.item].digest ~ '|' ~ verification_verification_release.images[item.item].image_id)
+        | list | length
+        == item.resources | rejectattr('metadata.deletionTimestamp', 'defined') | list | length
+    fail_msg: "{{ item.item }} runtime imageID does not match CI digest or image_id."
+  loop: "{{ verification_verified_dev_pods.results }}"
+  loop_control:
+    label: "{{ item.item }}"
 
 - name: Verify production GitOps Applications, credentials, worker placement and pods
   when: verification_prod_release_enabled | bool
@@ -408,22 +404,21 @@
       loop_control:
         label: "{{ item.item }}"
 
-    - name: Verify prod runtime image IDs against immutable CI evidence
-      ansible.builtin.command:
-        argv:
-          - "{{ ansible_playbook_python }}"
-          - "{{ retail_source_dir }}/ansible/helpers/verify_pods.py"
-        stdin: "{{ {'images': verification_prod_release.images, 'results': verification_verified_prod_pods.results} | to_json }}"
-      no_log: true
-      register: verification_verified_prod_runtime_images
-      changed_when: false
-      failed_when: false
-
-    - name: Require prod runtime image identity verification to pass
+    - name: Verify prod container runtime imageIDs match CI digest or config ID
       ansible.builtin.assert:
         that:
-          - verification_verified_prod_runtime_images.rc == 0
-        fail_msg: "{{ verification_verified_prod_runtime_images.stderr | default('Prod runtime image identity verification failed.') }}"
+          - >-
+            item.resources | rejectattr('metadata.deletionTimestamp', 'defined')
+            | map(attribute='status.containerStatuses', default=[]) | flatten
+            | selectattr('ready', 'equalto', true)
+            | map(attribute='imageID', default='')
+            | select('search', verification_prod_release.images[item.item].digest ~ '|' ~ verification_prod_release.images[item.item].image_id)
+            | list | length
+            == item.resources | rejectattr('metadata.deletionTimestamp', 'defined') | list | length
+        fail_msg: "{{ item.item }} prod runtime imageID does not match CI digest or image_id."
+      loop: "{{ verification_verified_prod_pods.results }}"
+      loop_control:
+        label: "{{ item.item }}"
 
 - name: Report the scope of this read-only verification
   ansible.builtin.debug:

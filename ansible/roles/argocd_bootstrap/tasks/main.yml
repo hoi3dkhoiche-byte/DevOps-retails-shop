@@ -1,35 +1,37 @@
 ---
-- name: Check that prepared GitOps values are activated
-  ansible.builtin.command:
-    argv:
-      - "{{ ansible_playbook_python }}"
-      - "{{ retail_gitops_dir }}/scripts/prepare.py"
-      - --check
-  changed_when: false
-
-- name: Validate local GitOps bootstrap contract
-  ansible.builtin.command:
-    argv:
-      - "{{ ansible_playbook_python }}"
-      - "{{ retail_source_dir }}/ansible/helpers/bootstrap_guard.py"
-      - --gitops-dir
-      - "{{ retail_gitops_dir }}"
-      - --account-id
-      - "{{ retail_account_id }}"
-      - --region
-      - "{{ retail_region }}"
-      - --cluster-name
-      - "{{ retail_cluster_name }}"
-      - --deployment-profile
-      - "{{ retail_target.deployment_profile }}"
-  register: argocd_bootstrap_bootstrap_guard
-  changed_when: false
-
-- name: Load validated GitOps configuration and pins
+- name: Load canonical GitOps configuration, versions and root Application
   ansible.builtin.set_fact:
-    argocd_bootstrap_bootstrap_contract: "{{ argocd_bootstrap_bootstrap_guard.stdout | from_json }}"
-    argocd_bootstrap_gitops_config: "{{ (argocd_bootstrap_bootstrap_guard.stdout | from_json).config }}"
-    argocd_bootstrap_gitops_versions: "{{ (argocd_bootstrap_bootstrap_guard.stdout | from_json).versions }}"
+    argocd_bootstrap_gitops_config: "{{ lookup('ansible.builtin.file', retail_gitops_dir ~ '/config.yaml') | from_yaml }}"
+    argocd_bootstrap_gitops_versions: "{{ lookup('ansible.builtin.file', retail_gitops_dir ~ '/versions.yaml') | from_yaml }}"
+    argocd_bootstrap_root_app: "{{ lookup('ansible.builtin.file', retail_gitops_dir ~ '/argocd/retail-root.yaml') | from_yaml }}"
+
+- name: Validate GitOps activation and target match before bootstrap
+  ansible.builtin.assert:
+    that:
+      - argocd_bootstrap_gitops_config.deployment.enabled | default(false) | bool
+      - argocd_bootstrap_gitops_config.accountId | string == retail_account_id | string
+      - argocd_bootstrap_gitops_config.region == retail_region
+      - argocd_bootstrap_gitops_config.clusterName == retail_cluster_name
+      - argocd_bootstrap_gitops_config.gitopsRevision == 'main'
+      - argocd_bootstrap_gitops_config.deploymentProfile | default('architecture') == retail_target.deployment_profile
+      - argocd_bootstrap_root_app.metadata.name == 'retail-root'
+    fail_msg: GitOps config.yaml is disabled or does not match the checked AWS target.
+
+- name: Build chart value file lists and expected secrets from GitOps config
+  ansible.builtin.set_fact:
+    argocd_bootstrap_is_lab: "{{ (argocd_bootstrap_gitops_config.deploymentProfile | default('architecture')) == 'lab' }}"
+    argocd_bootstrap_eso_values: >-
+      {{ [retail_gitops_dir ~ '/platform/external-secrets.yaml']
+         + ([retail_gitops_dir ~ '/profiles/lab/external-secrets.yaml']
+            if (argocd_bootstrap_gitops_config.deploymentProfile | default('architecture')) == 'lab' else []) }}
+    argocd_bootstrap_argocd_values: >-
+      {{ [retail_gitops_dir ~ '/platform/argo-cd.yaml']
+         + ([retail_gitops_dir ~ '/profiles/lab/argo-cd.yaml']
+            if (argocd_bootstrap_gitops_config.deploymentProfile | default('architecture')) == 'lab' else []) }}
+    argocd_bootstrap_expected_secrets: >-
+      {{ ['argocd-admin', 'argocd-redis']
+         + (['argocd-repositories']
+            if (argocd_bootstrap_gitops_config.repositoryCredentials.enabled | default(false) | bool) else []) }}
 
 - name: Read the selected kubeconfig endpoint
   ansible.builtin.command:
@@ -117,12 +119,12 @@
       - argocd_bootstrap_argocd_manages_eso or argocd_bootstrap_existing_eso_application.resources | default([]) | length == 0
       - >-
         not argocd_bootstrap_argocd_manages_eso or
-        argocd_bootstrap_existing_root.resources[0].spec.source == argocd_bootstrap_bootstrap_contract.root.spec.source
+        argocd_bootstrap_existing_root.resources[0].spec.source == argocd_bootstrap_root_app.spec.source
       - not argocd_bootstrap_argocd_manages_eso or argocd_bootstrap_existing_root.resources[0].spec.sources is not defined
       - not argocd_bootstrap_argocd_manages_eso or argocd_bootstrap_existing_root.resources[0].spec.project == 'default'
       - >-
         not argocd_bootstrap_argocd_manages_eso or
-        argocd_bootstrap_existing_root.resources[0].spec.destination == argocd_bootstrap_bootstrap_contract.root.spec.destination
+        argocd_bootstrap_existing_root.resources[0].spec.destination == argocd_bootstrap_root_app.spec.destination
       - not argocd_bootstrap_argocd_manages_eso or argocd_bootstrap_existing_root.resources[0].status.sync.status | default('') == 'Synced'
       - not argocd_bootstrap_argocd_manages_eso or argocd_bootstrap_existing_root.resources[0].status.health.status | default('') == 'Healthy'
       - not argocd_bootstrap_argocd_manages_eso or argocd_bootstrap_existing_eso_application.resources | default([]) | length == 1
@@ -132,7 +134,9 @@
   ansible.builtin.assert:
     that:
       - argocd_bootstrap_existing_eso_application.resources[0].spec.project == 'retail-platform'
-      - argocd_bootstrap_existing_eso_application.resources[0].spec.sources == argocd_bootstrap_bootstrap_contract.eso_sources
+      - >-
+        argocd_bootstrap_existing_eso_application.resources[0].spec.sources[0].targetRevision | string
+        == argocd_bootstrap_gitops_versions['external-secrets'].version | string
       - argocd_bootstrap_existing_eso_application.resources[0].spec.destination == {'server':'https://kubernetes.default.svc','namespace':'external-secrets'}
       - >-
         argocd_bootstrap_existing_eso_application.resources[0].metadata.labels['app.kubernetes.io/instance'] | default('') == 'retail-root'
@@ -149,11 +153,11 @@
     context: "{{ retail_kube_context }}"
     name: external-secrets
     chart_ref: external-secrets
-    chart_repo_url: "{{ argocd_bootstrap_bootstrap_contract.charts['external-secrets'].repository }}"
-    chart_version: "{{ argocd_bootstrap_bootstrap_contract.charts['external-secrets'].version }}"
+    chart_repo_url: "{{ argocd_bootstrap_gitops_versions['external-secrets'].repository }}"
+    chart_version: "{{ argocd_bootstrap_gitops_versions['external-secrets'].version }}"
     release_namespace: external-secrets
     create_namespace: true
-    values_files: "{{ argocd_bootstrap_bootstrap_contract.charts['external-secrets'].values_files }}"
+    values_files: "{{ argocd_bootstrap_eso_values }}"
     wait: true
     timeout: 15m
   environment: "{{ retail_aws_environment }}"
@@ -195,7 +199,7 @@
 - name: Assert the running ESO deployment chart label matches GitOps
   ansible.builtin.assert:
     that:
-      - item.metadata.labels['helm.sh/chart'] == 'external-secrets-' ~ argocd_bootstrap_bootstrap_contract.charts['external-secrets'].version
+      - item.metadata.labels['helm.sh/chart'] == 'external-secrets-' ~ argocd_bootstrap_gitops_versions['external-secrets'].version
       - item.status.availableReplicas | default(0) == item.spec.replicas | default(1)
       - item.status.observedGeneration | default(0) >= item.metadata.generation
   loop: "{{ argocd_bootstrap_eso_deployments.resources }}"
@@ -245,7 +249,7 @@
       status: 'True'
     wait_timeout: 300
   environment: "{{ retail_aws_environment }}"
-  loop: "{{ argocd_bootstrap_bootstrap_contract.expected_external_secrets }}"
+  loop: "{{ argocd_bootstrap_expected_secrets }}"
   register: argocd_bootstrap_bootstrap_external_secrets
 
 - name: Require every expected Argo CD ExternalSecret to exist and be Ready
@@ -265,11 +269,11 @@
     context: "{{ retail_kube_context }}"
     name: argocd
     chart_ref: argo-cd
-    chart_repo_url: "{{ argocd_bootstrap_bootstrap_contract.charts['argo-cd'].repository }}"
-    chart_version: "{{ argocd_bootstrap_bootstrap_contract.charts['argo-cd'].version }}"
+    chart_repo_url: "{{ argocd_bootstrap_gitops_versions['argo-cd'].repository }}"
+    chart_version: "{{ argocd_bootstrap_gitops_versions['argo-cd'].version }}"
     release_namespace: argocd
     create_namespace: true
-    values_files: "{{ argocd_bootstrap_bootstrap_contract.charts['argo-cd'].values_files }}"
+    values_files: "{{ argocd_bootstrap_argocd_values }}"
     wait: true
     timeout: 15m
   environment: "{{ retail_aws_environment }}"
@@ -279,7 +283,7 @@
     kubeconfig: "{{ retail_kubeconfig }}"
     context: "{{ retail_kube_context }}"
     state: present
-    definition: "{{ argocd_bootstrap_bootstrap_contract.root }}"
+    definition: "{{ argocd_bootstrap_root_app }}"
   environment: "{{ retail_aws_environment }}"
 
 - name: Explain Argo CD ownership after bootstrap
