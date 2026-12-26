@@ -35,7 +35,7 @@ jobs:
       any_source: ${{ steps.select.outputs.any_source }}
       run_e2e: ${{ steps.select.outputs.run_e2e }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 
@@ -93,7 +93,7 @@ jobs:
       contents: read
       pull-requests: read
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 
@@ -104,7 +104,7 @@ jobs:
 
       - name: Semantic pull request title
         if: github.event_name == 'pull_request'
-        uses: amannn/action-semantic-pull-request@e32d7e603df1aa1ba07e981f2a23455dee596825
+        uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
@@ -130,7 +130,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 
@@ -168,7 +168,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 
@@ -256,7 +256,7 @@ jobs:
               }
             }' > dist/ci/images/metadata.json
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: image-archives-${{ github.run_id }}-${{ github.run_attempt }}
           path: retail-store-sample-app/dist/ci/images
@@ -275,7 +275,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 
@@ -284,7 +284,7 @@ jobs:
           tools: node helm kubectl kind
           dependencies: "false"
 
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: image-archives-${{ github.run_id }}-${{ github.run_attempt }}
           path: retail-store-sample-app/dist/ci/images
@@ -298,7 +298,7 @@ jobs:
       - name: Run E2E suite against built image archives
         run: bash scripts/ci/e2e.sh "${{ matrix.mode }}" dist/ci/images
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
           name: e2e-${{ matrix.mode }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -315,11 +315,11 @@ jobs:
       contents: read
       security-events: write
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: image-archives-${{ github.run_id }}-${{ github.run_attempt }}
           path: retail-store-sample-app/dist/ci/images
@@ -453,7 +453,7 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
           name: scan-${{ github.run_id }}-${{ github.run_attempt }}
@@ -503,7 +503,7 @@ jobs:
       group: dockerhub-retail-publish
       cancel-in-progress: false
     steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: image-archives-${{ github.run_id }}-${{ github.run_attempt }}
           path: retail-store-sample-app/dist/ci/images
@@ -512,7 +512,7 @@ jobs:
         run: (cd dist/ci/images && sha256sum -c checksums.sha256)
 
       - name: Docker Hub login for trusted publication only
-        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -549,41 +549,41 @@ jobs:
           }' dist/ci/images/metadata.json > dist/ci/images/images.json
 
       - name: Attest build provenance (ui)
-        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-name: ${{ steps.publish.outputs.ui_name }}
           subject-digest: ${{ steps.publish.outputs.ui_digest }}
           push-to-registry: true
 
       - name: Attest build provenance (catalog)
-        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-name: ${{ steps.publish.outputs.catalog_name }}
           subject-digest: ${{ steps.publish.outputs.catalog_digest }}
           push-to-registry: true
 
       - name: Attest build provenance (cart)
-        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-name: ${{ steps.publish.outputs.cart_name }}
           subject-digest: ${{ steps.publish.outputs.cart_digest }}
           push-to-registry: true
 
       - name: Attest build provenance (checkout)
-        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-name: ${{ steps.publish.outputs.checkout_name }}
           subject-digest: ${{ steps.publish.outputs.checkout_digest }}
           push-to-registry: true
 
       - name: Attest build provenance (orders)
-        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-name: ${{ steps.publish.outputs.orders_name }}
           subject-digest: ${{ steps.publish.outputs.orders_digest }}
           push-to-registry: true
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: gitops-images-${{ github.run_id }}-${{ github.run_attempt }}
           path: retail-store-sample-app/dist/ci/images/images.json

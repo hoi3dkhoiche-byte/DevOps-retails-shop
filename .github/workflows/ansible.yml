@@ -42,12 +42,12 @@ jobs:
       ANSIBLE_CONFIG: ${{ github.workspace }}/ansible/ansible.cfg
     steps:
       - name: Check out the infrastructure source
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 
       - name: Check out the GitOps repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: hoi3dkhoiche-byte/DevOps-retails-shop-gitops
           ref: main
@@ -103,12 +103,12 @@ jobs:
       EKS_CLUSTER_NAME: retail-lab-eks
     steps:
       - name: Check out the infrastructure source
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 
       - name: Check out the live GitOps repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: hoi3dkhoiche-byte/DevOps-retails-shop-gitops
           ref: main
@@ -146,7 +146,7 @@ jobs:
 
       - name: Download deployment context from Retail Terraform apply
         if: inputs.operation != 'init-platform'
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           github-token: ${{ github.token }}
           run-id: ${{ inputs.terraform_run_id }}
@@ -155,7 +155,7 @@ jobs:
 
       - name: Assume AWS operator role via OIDC
         id: aws
-        uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
         with:
           role-to-assume: ${{ vars.ANSIBLE_OPERATOR_ROLE_ARN || vars.TERRAFORM_ROLE_ARN }}
           role-session-name: retail-ansible-${{ inputs.operation }}-${{ github.run_id }}
