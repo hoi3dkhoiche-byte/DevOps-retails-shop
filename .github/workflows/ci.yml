@@ -79,9 +79,11 @@ jobs:
             services="$(jq -c '[.[] | select(. == "ui" or . == "catalog" or . == "cart" or . == "checkout" or . == "orders")]' <<<"$CHANGES")"
           fi
           any="$(jq -r 'length > 0' <<<"$services")"
-          echo "source_matrix=$(jq -c --argjson s "$services" '{service: $s}')" >> "$GITHUB_OUTPUT"
-          echo "any_source=${any}" >> "$GITHUB_OUTPUT"
-          echo "run_e2e=${any}" >> "$GITHUB_OUTPUT"
+          {
+            echo "source_matrix=$(jq -nc --argjson s "$services" '{service: $s}')"
+            echo "any_source=${any}"
+            echo "run_e2e=${any}"
+          } >> "$GITHUB_OUTPUT"
 
   style:
     needs: plan
@@ -336,6 +338,7 @@ jobs:
           input: retail-store-sample-app/dist/ci/images/ui.tar
           scanners: vuln
           severity: HIGH,CRITICAL
+          limit-severities-for-sarif: true
           exit-code: "1"
           format: sarif
           output: retail-store-sample-app/dist/ci/images/scan/ui.sarif
@@ -349,6 +352,7 @@ jobs:
           input: retail-store-sample-app/dist/ci/images/catalog.tar
           scanners: vuln
           severity: HIGH,CRITICAL
+          limit-severities-for-sarif: true
           exit-code: "1"
           format: sarif
           output: retail-store-sample-app/dist/ci/images/scan/catalog.sarif
@@ -362,6 +366,7 @@ jobs:
           input: retail-store-sample-app/dist/ci/images/cart.tar
           scanners: vuln
           severity: HIGH,CRITICAL
+          limit-severities-for-sarif: true
           exit-code: "1"
           format: sarif
           output: retail-store-sample-app/dist/ci/images/scan/cart.sarif
@@ -375,6 +380,7 @@ jobs:
           input: retail-store-sample-app/dist/ci/images/checkout.tar
           scanners: vuln
           severity: HIGH,CRITICAL
+          limit-severities-for-sarif: true
           exit-code: "1"
           format: sarif
           output: retail-store-sample-app/dist/ci/images/scan/checkout.sarif
@@ -388,6 +394,7 @@ jobs:
           input: retail-store-sample-app/dist/ci/images/orders.tar
           scanners: vuln
           severity: HIGH,CRITICAL
+          limit-severities-for-sarif: true
           exit-code: "1"
           format: sarif
           output: retail-store-sample-app/dist/ci/images/scan/orders.sarif

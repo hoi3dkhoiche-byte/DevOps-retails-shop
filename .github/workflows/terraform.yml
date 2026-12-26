@@ -146,9 +146,11 @@ jobs:
           terraform -chdir=infra/retail-lab show -no-color reviewed-plan/terraform.tfplan > infra/retail-lab/reviewed-plan/terraform-plan.txt
           sha="$(sha256sum infra/retail-lab/reviewed-plan/terraform.tfplan | awk '{print $1}')"
           printf '%s\n' "$sha" > infra/retail-lab/reviewed-plan/plan.sha256
-          echo "plan_sha256=${sha}" >> "$GITHUB_OUTPUT"
-          echo "plan_run_id=${GITHUB_RUN_ID}" >> "$GITHUB_OUTPUT"
-          echo "plan_attempt=${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+          {
+            echo "plan_sha256=${sha}"
+            echo "plan_run_id=${GITHUB_RUN_ID}"
+            echo "plan_attempt=${GITHUB_RUN_ATTEMPT}"
+          } >> "$GITHUB_OUTPUT"
           echo "Saved plan SHA256: \`${sha}\`" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -300,9 +302,11 @@ jobs:
           terraform -chdir=infra/retail-lab plan -destroy -input=false -lock-timeout=300s -out=destroy-plan/destroy.tfplan
           terraform -chdir=infra/retail-lab show -no-color destroy-plan/destroy.tfplan > infra/retail-lab/destroy-plan/destroy-plan.txt
           sha="$(sha256sum infra/retail-lab/destroy-plan/destroy.tfplan | awk '{print $1}')"
-          echo "plan_sha256=${sha}" >> "$GITHUB_OUTPUT"
-          echo "plan_run_id=${GITHUB_RUN_ID}" >> "$GITHUB_OUTPUT"
-          echo "plan_attempt=${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+          {
+            echo "plan_sha256=${sha}"
+            echo "plan_run_id=${GITHUB_RUN_ID}"
+            echo "plan_attempt=${GITHUB_RUN_ATTEMPT}"
+          } >> "$GITHUB_OUTPUT"
           echo "Destroy plan SHA256: \`${sha}\`" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

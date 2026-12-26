@@ -14,13 +14,14 @@ for svc in ui catalog cart checkout orders; do
   docker image load --input "${IMG_DIR}/${svc}.tar"
 done
 
-export CI_UI_IMAGE="$(jq -r '.images.ui.local_tag' "${IMG_DIR}/metadata.json")"
-export CI_CATALOG_IMAGE="$(jq -r '.images.catalog.local_tag' "${IMG_DIR}/metadata.json")"
-export CI_CART_IMAGE="$(jq -r '.images.cart.local_tag' "${IMG_DIR}/metadata.json")"
-export CI_CHECKOUT_IMAGE="$(jq -r '.images.checkout.local_tag' "${IMG_DIR}/metadata.json")"
-export CI_ORDERS_IMAGE="$(jq -r '.images.orders.local_tag' "${IMG_DIR}/metadata.json")"
-export DB_PASSWORD="ci-only-password"
-export SEARCH_ENABLED="$([[ "${MODE}" == "search" ]] && echo true || echo false)"
+CI_UI_IMAGE="$(jq -r '.images.ui.local_tag' "${IMG_DIR}/metadata.json")"
+CI_CATALOG_IMAGE="$(jq -r '.images.catalog.local_tag' "${IMG_DIR}/metadata.json")"
+CI_CART_IMAGE="$(jq -r '.images.cart.local_tag' "${IMG_DIR}/metadata.json")"
+CI_CHECKOUT_IMAGE="$(jq -r '.images.checkout.local_tag' "${IMG_DIR}/metadata.json")"
+CI_ORDERS_IMAGE="$(jq -r '.images.orders.local_tag' "${IMG_DIR}/metadata.json")"
+DB_PASSWORD="ci-only-password"
+SEARCH_ENABLED="$([[ "${MODE}" == "search" ]] && echo true || echo false)"
+export CI_UI_IMAGE CI_CATALOG_IMAGE CI_CART_IMAGE CI_CHECKOUT_IMAGE CI_ORDERS_IMAGE DB_PASSWORD SEARCH_ENABLED
 
 wait_http() {
   local url="$1"
