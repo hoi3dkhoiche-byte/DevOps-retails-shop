@@ -143,24 +143,21 @@ Mã nguồn trong [`infra/retail-lab/variables.tf`](infra/retail-lab/variables.t
 
 | Workflow | Trigger | Chức năng chính |
 | :--- | :--- | :--- |
-| [`ci.yml`](.github/workflows/ci.yml) — **Retail CI** | PR / push `main` / manual | `plan` → `style` + `source-*` (5 services) → `images` → `e2e-{compose,search,kind}` + `scan` (Trivy SARIF) → `ci-required` → `publish` (Docker Hub + SLSA Attestations) |
-| [`gitops.yml`](.github/workflows/gitops.yml) — **Retail GitOps** | Sau `Retail CI` xanh / manual | `dev-pr`: tự động mở PR cập nhật 5 digest `@sha256` sang kho GitOps. `prod-pr`: promote thủ công đúng commit `expected_dev_commit` đã nghiệm thu ở `dev`. |
-| [`terraform.yml`](.github/workflows/terraform.yml) — **Retail Terraform** | Thay đổi `infra/**`, `scripts/infra/**` / manual | `validate` (fmt, validate, native mock tests, unit tests, crypto/dependency smoke, fixture RabbitMQ+OpenSearch thật) → `plan` / `plan-and-apply` / `apply` / `destroy-plan` / `destroy-apply` / `destroy-plan-and-apply` |
-| [`ansible.yml`](.github/workflows/ansible.yml) — **Retail Ansible** | Thay đổi `ansible/**`, `scripts/infra/**` / manual | `ansible-validate` (pytest/unittest helpers, ansible-lint, syntax-check, offline preflight) → `ansible-operate` (`init-platform`, `bootstrap-backends`, `verify`, `rotate-credentials`) qua Environment `eks-ops` |
+| [`ci.yml`](.github/workflows/ci.yml) — **Retail CI** | PR / push `main` / manual | `plan` (`dorny/paths-filter`) → `style` (`actionlint`, `terraform fmt`, `helm lint`) + `source` (Nx 5 services) → `images` (`docker/build-push-action`) → `e2e` (`e2e.sh`) + `scan` (`trivy-action` SARIF) → `ci-required` (`alls-green`) → `publish` (Docker Hub + SLSA Attestations) |
+| [`gitops.yml`](.github/workflows/gitops.yml) — **Retail GitOps** | Sau `Retail CI` xanh / manual | `dev-pr`: dùng `jq` + `peter-evans/create-pull-request` mở PR cập nhật 5 digest `@sha256` sang kho GitOps. `prod-pr`: promote thủ công đúng `expected_dev_commit` đã nghiệm thu ở `dev`. |
+| [`terraform.yml`](.github/workflows/terraform.yml) — **Retail Terraform** | Thay đổi `infra/**`, `scripts/teardown.sh` / manual | `validate` (`terraform fmt/validate/test`, `trivy-action` IaC) → `plan` / `plan-and-apply` / `apply` / `destroy-plan` / `destroy-apply` / `destroy-plan-and-apply` |
+| [`ansible.yml`](.github/workflows/ansible.yml) — **Retail Ansible** | Thay đổi `ansible/**`, `scripts/infra/**` / manual | `ansible-validate` (`ansible-lint`, `--syntax-check`, offline preflight) → `ansible-operate` (`init-platform`, `bootstrap-backends`, `verify`) qua Environment `eks-ops` |
 
 #### Ansible Playbooks (`ansible/`)
 
 | Playbook | Mục đích |
 | :--- | :--- |
-| `preflight.yml` | Kiểm tra offline/account/cluster trước khi thực thi. |
+| `preflight.yml` | Kiểm tra offline/account/cluster bằng module Ansible gốc trước khi thực thi. |
 | `init-platform.yml` | Khởi tạo 4 platform secrets trong AWS Secrets Manager trước khi chạy Terraform. |
-| `bootstrap-backends.yml` | Triển khai EKS Job (qua IRSA `retail-lab-bootstrap`) tạo DB, user, vhost, ACL và index cho MySQL, RabbitMQ, Redis, OpenSearch. |
-| `prepare-gitops.yml` | Sinh bản candidate `config.yaml` từ `terraform-outputs.json` đã xác minh checksum. |
+| `bootstrap-backends.yml` | Triển khai EKS Job (qua IRSA `retail-lab-bootstrap`) chạy `bootstrap_backends.py` tạo DB, user, vhost, ACL và index cho MySQL, RabbitMQ, Redis, OpenSearch. |
+| `prepare-gitops.yml` | Sinh `config.yaml` từ `terraform-outputs.json` bằng Jinja2 template (`config.yaml.j2`) và `helm lint`. |
 | `bootstrap-argocd.yml` | Cài đặt External Secrets Operator và Argo CD root app từ cấu hình GitOps. |
 | `verify.yml` | Kiểm chứng read-only toàn cụm: node, pod, digest image thực tế, ESO, ALB HTTP `200`, trạng thái Argo CD. |
-| `verify-operations.yml` | Kiểm tra monitoring targets, alerting và bằng chứng backup. |
-| `rotate-credentials.yml` | Lập kế hoạch hoặc thực thi xoay vòng mật khẩu ứng dụng có kiểm soát. |
-| `restore-drill.yml` | Lập kế hoạch hoặc diễn tập khôi phục dữ liệu từ backup (RDS/Velero). |
 
 ---
 
@@ -182,21 +179,19 @@ Mã nguồn trong [`infra/retail-lab/variables.tf`](infra/retail-lab/variables.t
 │   │   ├── checkout/                # TypeScript / NestJS 11 (Redis)
 │   │   ├── orders/                  # Java 21 / Spring Boot 4 (MySQL + RabbitMQ)
 │   │   └── app/                     # docker-compose.yml, helmfile.yaml, Tiltfile, mysql-init.sql
-│   └── scripts/ci/                  # plan.py, checks.py, images.py, e2e.py, gate.py, static_checks.py
+│   └── scripts/ci/                  # e2e.sh (Compose/Search/Kind E2E), fixtures/mysql.json
 ├── infra/
 │   ├── modules/                     # 4 module tái sử dụng: vpc, eks, managed-backends, iam-irsa
 │   └── retail-lab/                  # Root module, policies/, tests/*.tftest.hcl, backend.hcl.example
 ├── ansible/
 │   ├── inventory/                   # localhost.yml, group_vars/all.yml
-│   ├── roles/                       # 10 roles vận hành độc lập
-│   ├── helpers/ & tests/            # Guard script kiểm tra target, candidate, bootstrap & unit tests
-│   └── *.yml                        # 9 playbook vận hành (preflight -> bootstrap -> verify -> rotate -> restore)
+│   ├── roles/                       # 7 roles vận hành độc lập (Ansible module gốc + Jinja2)
+│   └── *.yml                        # 6 playbook vận hành (preflight -> bootstrap -> verify)
 ├── scripts/
-│   ├── project_config.py            # Đọc cấu hình chung từ project.yaml
 │   ├── setup-controller.sh          # Cài toolchain pin version cho WSL2/Linux controller
-│   ├── gitops/                      # release.py (tạo PR dev/prod), accept_dev.py
-│   └── infra/                       # preflight.py, render_terraform_policy.py, bootstrap_backends.py,
-│                                    # resolve-addons.py, export_outputs.py, lab_teardown.py, tests...
+│   ├── accept-dev.sh                # Nghiệm thu dev (curl + kubectl + jq) ghi accepted.json
+│   ├── teardown.sh                  # Dọn Argo CD & ALB trước khi xóa hạ tầng
+│   └── infra/                       # bootstrap_backends.py (khởi tạo MySQL/RabbitMQ/Redis/OpenSearch)
 └── project.yaml                     # Nguồn cấu hình duy nhất (region, bucket, repo, registry, services)
 ```
 
@@ -248,12 +243,8 @@ bash scripts/setup-controller.sh --check
 #### Bước 2 — Chuẩn bị S3 Remote State bucket
 Đảm bảo bucket `manhnguyen1131` (hoặc tên bucket đổi đồng bộ trong `project.yaml`) tồn tại ở `ap-southeast-1`, đã bật **Versioning**, **Encryption (AES256)** và **Block Public Access**.
 
-#### Bước 3 — Render IAM policies, Workload Boundary & GitHub OIDC trust
-```bash
-ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
-python3 scripts/infra/render_terraform_policy.py --account-id "$ACCOUNT_ID" --state-bucket manhnguyen1131
-```
-Các file JSON và `manifest.json` được xuất vào `.ci-tools/aws-bootstrap/`. Admin review, tạo policy `retail-lab-workload-boundary`, OIDC provider `token.actions.githubusercontent.com`, role `retail-lab-terraform` và attach các policy parts trong manifest.
+#### Bước 3 — Chuẩn bị IAM policies, Workload Boundary & GitHub OIDC trust
+Sử dụng các mẫu policy sẵn có trong `infra/retail-lab/policies/` (thay đúng `<ACCOUNT_ID>` và tên state bucket) để tạo policy `retail-lab-workload-boundary`, OIDC provider `token.actions.githubusercontent.com`, role `retail-lab-terraform` và attach các policy parts tương ứng.
 
 #### Bước 4 — Khởi tạo 4 platform secrets & lấy EKS add-on builds
 1. Tạo 4 platform secrets bằng Ansible (hoặc qua workflow **Retail Ansible** → `init-platform`):
@@ -261,9 +252,9 @@ Các file JSON và `manifest.json` được xuất vào `.ci-tools/aws-bootstrap
    cd ansible
    ansible-playbook init-platform.yml -e "retail_account_id=$ACCOUNT_ID"
    ```
-2. Tra cứu version add-on tương thích EKS `1.36`:
+2. Tra cứu version add-on tương thích EKS `1.36` bằng AWS CLI:
    ```bash
-   python3 scripts/infra/resolve-addons.py
+   aws eks describe-addon-versions --kubernetes-version 1.36 --region ap-southeast-1
    ```
 3. Sao chép mẫu [`infra/retail-lab/terraform.tfvars.example`](infra/retail-lab/terraform.tfvars.example) và điền đầy đủ:
    - `admin_cidrs`: IPv4 công cộng `/32` thật của bạn.
@@ -286,7 +277,6 @@ Các file JSON và `manifest.json` được xuất vào `.ci-tools/aws-bootstrap
 - **Chạy từ CLI local (tùy chọn):**
   ```bash
   cp infra/retail-lab/backend.hcl.example infra/retail-lab/backend.hcl
-  python3 scripts/infra/preflight.py --tfvars infra/retail-lab/terraform.tfvars.json
   terraform -chdir=infra/retail-lab init -backend-config=backend.hcl
   terraform -chdir=infra/retail-lab plan -out=terraform.tfplan
   terraform -chdir=infra/retail-lab apply terraform.tfplan
@@ -367,13 +357,14 @@ kubectl get ingress -n retail-prod
   terraform -chdir=infra/retail-lab validate
   terraform -chdir=infra/retail-lab test
   ```
-- **Kiểm tra unit tests hạ tầng & CI:**
+- **Kiểm tra Ansible & GitOps cục bộ:**
   ```bash
-  python3 -m unittest discover -s retail-store-sample-app/scripts/ci -p 'test_*.py' -v
-  python3 -m unittest discover -s scripts/gitops -p 'test_*.py' -v
-  python3 -B scripts/infra/run_tests.py --start-directory scripts/infra --name infrastructure
+  ansible-lint --offline ansible/
+  for pb in preflight init-platform bootstrap-backends prepare-gitops bootstrap-argocd verify; do
+    ansible-playbook --syntax-check "ansible/${pb}.yml"
+  done
   ```
-- **Kiểm tra vận hành, xoay vòng mật khẩu & diễn tập restore:** Dùng các playbook `verify-operations.yml`, `rotate-credentials.yml` và `restore-drill.yml` (mặc định ở chế độ chỉ đọc/lập kế hoạch cho tới khi bật cờ thực thi rõ ràng).
+- **Nghiệm thu môi trường `dev` trước khi promote `prod`:** Chạy `bash scripts/accept-dev.sh` để xác minh pod/ALB của `retail-dev` và ghi `environments/dev/accepted.json`.
 - **Dọn hạ tầng an toàn (Teardown giữ lại IAM & S3 State):** Chạy **Actions → Retail Terraform → Run workflow** với `operation = destroy-plan` (hoặc `destroy-plan-and-apply`), điền đúng `teardown_account_id` và `confirm_project = retail-lab`. Quy trình này **không** dùng `terraform destroy` thông thường để tránh làm mất IAM role nền và S3 remote state.
 
 > **Lưu ý chi phí:** Khi chạy trên AWS, Amazon EKS, NAT Gateway, ALB và các managed backend (RDS, MQ, Redis, OpenSearch) đều tính phí theo giờ; hãy chạy teardown khi kết thúc buổi lab/demo.
