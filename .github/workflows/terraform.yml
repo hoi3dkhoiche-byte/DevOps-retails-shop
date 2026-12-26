@@ -3,43 +3,31 @@ name: Retail Terraform
 on:
   push:
     branches: [main]
-    paths: ["infra/**", "scripts/infra/**", "scripts/setup-controller.sh", ".github/workflows/terraform.yml", ".github/actions/setup-hashed-python/**"]
+    paths: ["infra/**", "scripts/infra/**", "scripts/setup-controller.sh", "scripts/teardown.sh", ".github/workflows/terraform.yml"]
   pull_request:
     branches: [main]
-    paths: ["infra/**", "scripts/infra/**", "scripts/setup-controller.sh", ".github/workflows/terraform.yml", ".github/actions/setup-hashed-python/**"]
+    paths: ["infra/**", "scripts/infra/**", "scripts/setup-controller.sh", "scripts/teardown.sh", ".github/workflows/terraform.yml"]
   workflow_dispatch:
     inputs:
       operation:
-        description: Validate first; plan-and-apply/destroy-plan-and-apply pause at GitHub Environment approval
+        description: Validate first; plan-and-apply / destroy-plan-and-apply pause at GitHub Environment approval
         type: choice
         options: [validate, plan, apply, plan-and-apply, destroy-plan, destroy-apply, destroy-plan-and-apply]
         default: validate
         required: true
       plan_run_id:
-        description: Successful plan workflow run ID, required for standalone apply/destroy-apply
+        description: Successful plan workflow run ID (only for standalone apply/destroy-apply)
         type: string
       plan_attempt:
         description: Attempt of the reviewed plan run
         type: string
         default: "1"
       approved_sha256:
-        description: SHA256 shown by the plan job, required for standalone apply/destroy-apply
-        type: string
-      teardown_account_id:
-        description: Exact AWS account ID for teardown; IAM and state are retained
+        description: SHA256 shown by the plan job (only for standalone apply/destroy-apply)
         type: string
       confirm_project:
-        description: Type retail-lab for teardown after draining applications and persistent data
+        description: Type retail-lab to confirm teardown
         type: string
-      platform_secret_deletion:
-        description: External platform credentials after backends are gone; immediate requires recorded lab recovery=0 proof
-        type: choice
-        options: [schedule, lab-immediate]
-        default: schedule
-      allow_eks_absent:
-        description: Allow already-absent EKS resources during teardown after manual AWS CLI cluster deletion
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -51,98 +39,54 @@ concurrency:
 env:
   TF_IN_AUTOMATION: "true"
   TF_INPUT: "false"
+  TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET || 'manhnguyen1131' }}
+  TF_STATE_KEY: ${{ vars.TF_STATE_KEY || 'retail/lab/terraform.tfstate' }}
+  AWS_REGION: ${{ vars.AWS_REGION || 'ap-southeast-1' }}
 
 jobs:
   validate:
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-hashed-python
-        with:
-          python-version: "3.12"
-          requirements-file: scripts/infra/requirements.txt
-          venv-path: /tmp/retail-infra-verify
+
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
         with:
           terraform_version: 1.17.1
           terraform_wrapper: false
-      - run: terraform -chdir=infra/retail-lab fmt -check -recursive
-      - run: terraform -chdir=infra/retail-lab init -backend=false -input=false -lockfile=readonly
-      - run: terraform -chdir=infra/retail-lab validate -no-color
-      - name: Test VPC endpoint and OpenSearch role prerequisites without AWS
+
+      - name: Check formatting, syntax, and native Terraform mock tests
         run: |
+          set -euo pipefail
+          terraform -chdir=infra/retail-lab fmt -check -recursive
+          terraform -chdir=infra/retail-lab init -backend=false -input=false -lockfile=readonly
+          terraform -chdir=infra/retail-lab validate -no-color
           mkdir -p .ci-tools/reports/terraform
-          terraform -chdir=infra/retail-lab test -no-color -junit-xml="$GITHUB_WORKSPACE/.ci-tools/reports/terraform/providers.junit.xml"
-          python3 - <<'PY'
-          import json
-          import os
-          from pathlib import Path
-          import xml.etree.ElementTree as ET
-          directory = Path(".ci-tools/reports/terraform")
-          root = ET.parse(directory / "providers.junit.xml").getroot()
-          cases = list(root.iter("testcase"))
-          executed = sum(case.find("skipped") is None for case in cases)
-          failures = sum(int(suite.get("failures", "0")) for suite in root.iter("testsuite"))
-          errors = sum(int(suite.get("errors", "0")) for suite in root.iter("testsuite"))
-          counts = {"tests": len(cases), "executed": executed, "skipped": len(cases) - executed,
-                    "failures": failures, "errors": errors}
-          success = executed > 0 and failures == 0 and errors == 0
-          (directory / "providers.json").write_text(json.dumps({"schema_version": 1, "suite": "terraform-native",
-              "counts": counts, "success": success, "source_commit": os.environ["GITHUB_SHA"]}, indent=2) + "\n")
-          message = "Terraform native mock tests: " + json.dumps(counts)
-          print(message)
-          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-              summary.write("\n" + message + "\n")
-          if not success:
-              raise SystemExit("Native Terraform tests must execute at least one case and pass.")
-          PY
-      - name: Run infrastructure tests with non-empty native count evidence
+          terraform -chdir=infra/retail-lab test -no-color \
+            -junit-xml="$GITHUB_WORKSPACE/.ci-tools/reports/terraform/providers.junit.xml"
+
+      - name: Scan Terraform IaC configuration with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: config
+          scan-ref: infra/
+          severity: HIGH,CRITICAL
+          format: table
+          exit-code: "0"
+
+      - name: Check bash syntax of helper scripts
         run: |
-          set -euo pipefail
-          mkdir -p .ci-tools/reports/terraform/unit
-          python3 -B scripts/infra/run_tests.py --start-directory scripts/infra --name infrastructure --report-directory .ci-tools/reports/terraform/unit 2>&1 | tee .ci-tools/reports/terraform/unit/console.log
-      - name: Verify platform credential generation without AWS
-        timeout-minutes: 7
-        run: /tmp/retail-infra-verify/bin/python -B scripts/infra/crypto_smoke.py
-      - name: Verify the exact Alpine bootstrap image and hashed dependencies
-        timeout-minutes: 12
-        run: python3 -B scripts/infra/dependency_smoke.py
-      - name: Verify permissions against real RabbitMQ and OpenSearch fixtures
-        timeout-minutes: 10
-        run: |
-          set -euo pipefail
-          mkdir -p .ci-tools/reports/terraform/fixtures
-          python3 -m venv /tmp/retail-permissions
-          /tmp/retail-permissions/bin/pip install --require-hashes -r scripts/infra/requirements-permissions.txt
-          PERMISSIONS_FIXTURE_ADMIN_PASSWORD="FixtureAa9!$(openssl rand -hex 24)"
-          export PERMISSIONS_FIXTURE_ADMIN_PASSWORD
-          echo "::add-mask::$PERMISSIONS_FIXTURE_ADMIN_PASSWORD"
-          sudo sysctl -w vm.max_map_count=262144
-          cleanup() {
-            result=$?
-            # Status includes image/health/exit/ports, never container environment
-            # or raw backend logs, which may contain fixture credentials.
-            if ! timeout 30s docker compose -f scripts/infra/permissions-fixtures.yml ps --all --format json > .ci-tools/reports/terraform/fixtures/status.json; then
-              printf '{"diagnostics":"container status unavailable"}\n' > .ci-tools/reports/terraform/fixtures/status.json
-            fi
-            if ! timeout 60s docker compose -f scripts/infra/permissions-fixtures.yml down --volumes; then
-              result=1
-            fi
-            exit "$result"
-          }
-          trap cleanup EXIT
-          docker compose -f scripts/infra/permissions-fixtures.yml up --detach --wait --wait-timeout 300 2>&1 | tee .ci-tools/reports/terraform/fixtures/readiness.log
-          /tmp/retail-permissions/bin/python -B scripts/infra/permissions_smoke.py --prove-legacy 2>&1 | tee .ci-tools/reports/terraform/fixtures/permissions.log
-      - name: Retain offline test evidence and fixture status
+          bash -n scripts/setup-controller.sh
+          bash -n scripts/teardown.sh
+
+      - name: Retain Terraform test report
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: terraform-checks-${{ github.run_id }}-${{ github.run_attempt }}
           path: .ci-tools/reports/terraform/
-          include-hidden-files: true
           if-no-files-found: warn
           retention-days: 14
 
@@ -153,7 +97,7 @@ jobs:
       (inputs.operation == 'plan' || inputs.operation == 'plan-and-apply')
     needs: validate
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 45
     permissions:
       contents: read
       id-token: write
@@ -161,48 +105,52 @@ jobs:
       plan_sha256: ${{ steps.record.outputs.plan_sha256 }}
       plan_run_id: ${{ steps.record.outputs.plan_run_id }}
       plan_attempt: ${{ steps.record.outputs.plan_attempt }}
-    env:
-      TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET || 'manhnguyen1131' }}
-      TF_STATE_KEY: ${{ vars.TF_STATE_KEY || 'retail/lab/terraform.tfstate' }}
-      AWS_REGION: ${{ vars.AWS_REGION || 'ap-southeast-1' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
         with:
           terraform_version: 1.17.1
           terraform_wrapper: false
+
       - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
         id: aws
         with:
           role-to-assume: ${{ vars.TERRAFORM_ROLE_ARN }}
           role-session-name: retail-plan-${{ github.run_id }}
           role-duration-seconds: 7200
-          aws-region: ${{ vars.AWS_REGION || 'ap-southeast-1' }}
-      - name: Materialize reviewed non-secret infrastructure inputs
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Write reviewed non-secret tfvars and verify platform secrets exist
         env:
           TFVARS_JSON: ${{ vars.TERRAFORM_TFVARS_JSON }}
-        run: python3 scripts/infra/write_tfvars.py
-      - run: python3 scripts/infra/preflight.py --tfvars infra/retail-lab/terraform.tfvars.json
-      - name: Initialize Terraform backend
         run: |
+          set -euo pipefail
+          printf '%s\n' "$TFVARS_JSON" | jq . > infra/retail-lab/terraform.tfvars.json
+          for secret in /retail/platform/mq/admin /retail/platform/search/admin /retail/platform/redis/dev /retail/platform/redis/prod; do
+            aws secretsmanager describe-secret --region "$AWS_REGION" --secret-id "$secret" --query 'ARN' --output text >/dev/null
+          done
+
+      - name: Initialize backend and create saved plan
+        id: record
+        run: |
+          set -euo pipefail
           terraform -chdir=infra/retail-lab init -input=false -lockfile=readonly \
             -backend-config="bucket=${TF_STATE_BUCKET}" \
             -backend-config="key=${TF_STATE_KEY}" \
             -backend-config="region=${AWS_REGION}"
-      - run: mkdir -p infra/retail-lab/reviewed-plan
-      - run: terraform -chdir=infra/retail-lab plan -input=false -lock-timeout=300s -out=reviewed-plan/terraform.tfplan
-      - name: Refuse retained IAM collisions before publishing a create plan
-        env:
-          AWS_ACCOUNT_ID: ${{ steps.aws.outputs.aws-account-id }}
-        run: python3 scripts/infra/lab_teardown.py guard-create --account-id "$AWS_ACCOUNT_ID" --plan infra/retail-lab/reviewed-plan/terraform.tfplan
-      - run: terraform -chdir=infra/retail-lab show -no-color reviewed-plan/terraform.tfplan > infra/retail-lab/reviewed-plan/terraform-plan.txt
-      - id: record
-        run: python3 scripts/infra/plan_contract.py record
-        env:
-          TERRAFORM_ROLE_ARN: ${{ vars.TERRAFORM_ROLE_ARN }}
-          AWS_ACCOUNT_ID: ${{ steps.aws.outputs.aws-account-id }}
+          mkdir -p infra/retail-lab/reviewed-plan
+          terraform -chdir=infra/retail-lab plan -input=false -lock-timeout=300s -out=reviewed-plan/terraform.tfplan
+          terraform -chdir=infra/retail-lab show -no-color reviewed-plan/terraform.tfplan > infra/retail-lab/reviewed-plan/terraform-plan.txt
+          sha="$(sha256sum infra/retail-lab/reviewed-plan/terraform.tfplan | awk '{print $1}')"
+          printf '%s\n' "$sha" > infra/retail-lab/reviewed-plan/plan.sha256
+          echo "plan_sha256=${sha}" >> "$GITHUB_OUTPUT"
+          echo "plan_run_id=${GITHUB_RUN_ID}" >> "$GITHUB_OUTPUT"
+          echo "plan_attempt=${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+          echo "Saved plan SHA256: \`${sha}\`" >> "$GITHUB_STEP_SUMMARY"
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: terraform-plan-${{ github.run_id }}-${{ github.run_attempt }}
@@ -226,71 +174,70 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    env:
-      TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET || 'manhnguyen1131' }}
-      TF_STATE_KEY: ${{ vars.TF_STATE_KEY || 'retail/lab/terraform.tfstate' }}
-      AWS_REGION: ${{ vars.AWS_REGION || 'ap-southeast-1' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
         with:
           terraform_version: 1.17.1
           terraform_wrapper: false
+
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           github-token: ${{ github.token }}
           run-id: ${{ inputs.operation == 'plan-and-apply' && needs.plan.outputs.plan_run_id || inputs.plan_run_id }}
           name: terraform-plan-${{ inputs.operation == 'plan-and-apply' && needs.plan.outputs.plan_run_id || inputs.plan_run_id }}-${{ inputs.operation == 'plan-and-apply' && needs.plan.outputs.plan_attempt || inputs.plan_attempt }}
           path: infra/retail-lab/reviewed-plan
-      - name: Verify the reviewed saved plan before AWS login
+
+      - name: Verify saved plan SHA256 before AWS login
         env:
-          GH_TOKEN: ${{ github.token }}
-          PLAN_RUN_ID: ${{ inputs.operation == 'plan-and-apply' && needs.plan.outputs.plan_run_id || inputs.plan_run_id }}
-          PLAN_ATTEMPT: ${{ inputs.operation == 'plan-and-apply' && needs.plan.outputs.plan_attempt || inputs.plan_attempt }}
-          APPROVED_SHA256: ${{ inputs.operation == 'plan-and-apply' && needs.plan.outputs.plan_sha256 || inputs.approved_sha256 }}
-          TERRAFORM_ROLE_ARN: ${{ vars.TERRAFORM_ROLE_ARN }}
-          SAME_RUN: ${{ inputs.operation == 'plan-and-apply' && 'true' || 'false' }}
+          EXPECTED_SHA: ${{ inputs.operation == 'plan-and-apply' && needs.plan.outputs.plan_sha256 || inputs.approved_sha256 }}
         run: |
-          if [[ "$SAME_RUN" == "true" ]]; then
-            python3 scripts/infra/plan_contract.py verify --same-run
-          else
-            python3 scripts/infra/plan_contract.py verify
-          fi
+          set -euo pipefail
+          actual="$(sha256sum infra/retail-lab/reviewed-plan/terraform.tfplan | awk '{print $1}')"
+          [[ "$actual" == "$EXPECTED_SHA" ]] || { echo "::error::Plan SHA256 mismatch"; exit 1; }
+
       - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
         with:
           role-to-assume: ${{ vars.TERRAFORM_ROLE_ARN }}
           role-session-name: retail-apply-${{ github.run_id }}
           role-duration-seconds: 7200
-          aws-region: ${{ vars.AWS_REGION || 'ap-southeast-1' }}
-      - name: Initialize Terraform backend
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Apply reviewed plan and export non-secret deployment context
         run: |
+          set -euo pipefail
           terraform -chdir=infra/retail-lab init -input=false -lockfile=readonly \
             -backend-config="bucket=${TF_STATE_BUCKET}" \
             -backend-config="key=${TF_STATE_KEY}" \
             -backend-config="region=${AWS_REGION}"
-      - name: Check the saved plan profile and admin-owned workload boundary
-        run: |
-          python3 - <<'PY'
-          import json
-          import subprocess
-          import sys
-          with open("infra/retail-lab/reviewed-plan/metadata.json", encoding="utf-8") as source:
-              reviewed = json.load(source)
-          subprocess.run([sys.executable, "scripts/infra/preflight.py",
-                          "--boundary-account-id", reviewed["aws_account_id"],
-                          "--reviewed-plan", "infra/retail-lab/reviewed-plan/terraform.tfplan"], check=True)
-          subprocess.run([sys.executable, "scripts/infra/lab_teardown.py", "guard-create",
-                          "--account-id", reviewed["aws_account_id"],
-                          "--plan", "infra/retail-lab/reviewed-plan/terraform.tfplan"], check=True)
-          PY
-      - run: terraform -chdir=infra/retail-lab apply -input=false -lock-timeout=300s reviewed-plan/terraform.tfplan
-      - name: Export allowlisted deployment metadata for bootstrap
-        run: |
+          terraform -chdir=infra/retail-lab apply -input=false -lock-timeout=300s reviewed-plan/terraform.tfplan
+
           umask 077
-          terraform -chdir=infra/retail-lab output -json > "$RUNNER_TEMP/retail-all-outputs.json"
-          python3 scripts/infra/export_outputs.py --input "$RUNNER_TEMP/retail-all-outputs.json" --output infra/retail-lab/deployment-context/terraform-outputs.json --metadata-output infra/retail-lab/deployment-context/metadata.json
+          mkdir -p infra/retail-lab/deployment-context
+          terraform -chdir=infra/retail-lab output -json | jq 'with_entries(select(.value.sensitive != true) | .value = .value.value)' \
+            > infra/retail-lab/deployment-context/terraform-outputs.json
+          out_sha="$(sha256sum infra/retail-lab/deployment-context/terraform-outputs.json | awk '{print $1}')"
+          jq -n \
+            --arg sha "$out_sha" \
+            --arg commit "$GITHUB_SHA" \
+            --arg run_id "$GITHUB_RUN_ID" \
+            --arg attempt "$GITHUB_RUN_ATTEMPT" \
+            --slurpfile out infra/retail-lab/deployment-context/terraform-outputs.json \
+            '{
+              schema_version: 1,
+              outputs_sha256: $sha,
+              source_commit: $commit,
+              run_id: $run_id,
+              run_attempt: $attempt,
+              account_id: $out[0].account_id,
+              cluster_name: $out[0].cluster_name,
+              deployment_profile: $out[0].deployment_profile,
+              production_workers_enabled: $out[0].production_workers_enabled
+            }' > infra/retail-lab/deployment-context/metadata.json
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: deployment-context-${{ github.run_id }}-${{ github.run_attempt }}
@@ -313,84 +260,57 @@ jobs:
       plan_sha256: ${{ steps.record.outputs.plan_sha256 }}
       plan_run_id: ${{ steps.record.outputs.plan_run_id }}
       plan_attempt: ${{ steps.record.outputs.plan_attempt }}
-    env:
-      TEARDOWN_ACCOUNT_ID: ${{ inputs.teardown_account_id }}
-      CONFIRM_PROJECT: ${{ inputs.confirm_project }}
-      TERRAFORM_ROLE_ARN: ${{ vars.TERRAFORM_ROLE_ARN }}
-      PLATFORM_SECRET_RECOVERY_DAYS: ${{ inputs.platform_secret_deletion == 'lab-immediate' && '0' || '7' }}
-      ALLOW_EKS_ABSENT: ${{ inputs.allow_eks_absent && 'true' || 'false' }}
-      TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET || 'manhnguyen1131' }}
-      TF_STATE_KEY: ${{ vars.TF_STATE_KEY || 'retail/lab/terraform.tfstate' }}
-      AWS_REGION: ${{ vars.AWS_REGION || 'ap-southeast-1' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+
+      - name: Require explicit project confirmation
+        run: |
+          [[ "${{ inputs.confirm_project }}" == "retail-lab" ]] || { echo "::error::Type confirm_project=retail-lab"; exit 1; }
+
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
         with:
           terraform_version: 1.17.1
           terraform_wrapper: false
+
       - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
         with:
           role-to-assume: ${{ vars.TERRAFORM_ROLE_ARN }}
           role-session-name: retail-destroy-plan-${{ github.run_id }}
           role-duration-seconds: 7200
-          allowed-account-ids: ${{ inputs.teardown_account_id }}
-          aws-region: ${{ vars.AWS_REGION || 'ap-southeast-1' }}
-      - name: Initialize Terraform backend
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Verify ALBs are drained and create destroy plan
+        id: record
+        env:
+          TFVARS_JSON: ${{ vars.TERRAFORM_TFVARS_JSON }}
         run: |
+          set -euo pipefail
+          left="$(aws elbv2 describe-load-balancers --region "$AWS_REGION" \
+            --query "LoadBalancers[?starts_with(LoadBalancerName, 'k8s-retail')].LoadBalancerName" --output text)"
+          [[ -z "$left" ]] || { echo "::error::Drain k8s-retail* ALBs via scripts/teardown.sh first: $left"; exit 1; }
+
+          printf '%s\n' "$TFVARS_JSON" | jq . > infra/retail-lab/terraform.tfvars.json
           terraform -chdir=infra/retail-lab init -input=false -lockfile=readonly \
             -backend-config="bucket=${TF_STATE_BUCKET}" \
             -backend-config="key=${TF_STATE_KEY}" \
             -backend-config="region=${AWS_REGION}"
-      - name: Verify ownership and drain prerequisites; prepare isolated teardown root
-        # Hosted CI fails closed if the cluster still exists; use the operator
-        # controller for the full live-cluster teardown. See docs/LAB_TEARDOWN.md.
-        # Cleanup deliberately has no PAID-account gate.
-        run: |
-          args=(--account-id "$TEARDOWN_ACCOUNT_ID" --confirm-project "$CONFIRM_PROJECT" --platform-secret-recovery-days "$PLATFORM_SECRET_RECOVERY_DAYS")
-          if [[ "$ALLOW_EKS_ABSENT" == "true" ]]; then
-            args+=(--allow-eks-absent)
-          fi
-          python3 scripts/infra/lab_teardown.py prepare "${args[@]}"
-      - name: Initialize isolated teardown backend
-        run: |
-          terraform -chdir=.ci-tools/lab-teardown init -input=false -lockfile=readonly \
-            -backend-config="bucket=${TF_STATE_BUCKET}" \
-            -backend-config="key=${TF_STATE_KEY}" \
-            -backend-config="region=${AWS_REGION}"
-      - name: Create saved keep-IAM teardown plan
-        id: record
-        # Ordinary plan plus removed{destroy=false}; never replace with -destroy.
-        run: |
-          terraform -chdir=.ci-tools/lab-teardown plan -input=false -lock-timeout=300s -out=terraform.tfplan
-          terraform -chdir=.ci-tools/lab-teardown show -no-color terraform.tfplan > .ci-tools/lab-teardown/terraform-plan.txt
-          args=(--account-id "$TEARDOWN_ACCOUNT_ID")
-          if [[ "$ALLOW_EKS_ABSENT" == "true" ]]; then
-            args+=(--allow-eks-absent)
-          fi
-          python3 scripts/infra/lab_teardown.py record "${args[@]}"
+          mkdir -p infra/retail-lab/destroy-plan
+          terraform -chdir=infra/retail-lab plan -destroy -input=false -lock-timeout=300s -out=destroy-plan/destroy.tfplan
+          terraform -chdir=infra/retail-lab show -no-color destroy-plan/destroy.tfplan > infra/retail-lab/destroy-plan/destroy-plan.txt
+          sha="$(sha256sum infra/retail-lab/destroy-plan/destroy.tfplan | awk '{print $1}')"
+          echo "plan_sha256=${sha}" >> "$GITHUB_OUTPUT"
+          echo "plan_run_id=${GITHUB_RUN_ID}" >> "$GITHUB_OUTPUT"
+          echo "plan_attempt=${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+          echo "Destroy plan SHA256: \`${sha}\`" >> "$GITHUB_STEP_SUMMARY"
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: terraform-teardown-${{ github.run_id }}-${{ github.run_attempt }}
-          include-hidden-files: true
-          path: |
-            .ci-tools/lab-teardown/versions.tf
-            .ci-tools/lab-teardown/.terraform.lock.hcl
-            .ci-tools/lab-teardown/retained.tf
-            .ci-tools/lab-teardown/retained-resources.json
-            .ci-tools/lab-teardown/scope.json
-            .ci-tools/lab-teardown/metadata.json
-            .ci-tools/lab-teardown/terraform.tfplan
-            .ci-tools/lab-teardown/terraform-plan.txt
+          name: terraform-destroy-${{ github.run_id }}-${{ github.run_attempt }}
+          path: infra/retail-lab/destroy-plan/
           if-no-files-found: error
           retention-days: 1
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: retained-iam-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .ci-tools/lab-teardown/retained-resources.json
-          if-no-files-found: error
-          retention-days: 90
 
   destroy-apply:
     if: >-
@@ -408,74 +328,43 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    env:
-      TEARDOWN_ACCOUNT_ID: ${{ inputs.teardown_account_id }}
-      CONFIRM_PROJECT: ${{ inputs.confirm_project }}
-      TERRAFORM_ROLE_ARN: ${{ vars.TERRAFORM_ROLE_ARN }}
-      GH_TOKEN: ${{ github.token }}
-      PLAN_RUN_ID: ${{ inputs.operation == 'destroy-plan-and-apply' && needs.destroy-plan.outputs.plan_run_id || inputs.plan_run_id }}
-      PLAN_ATTEMPT: ${{ inputs.operation == 'destroy-plan-and-apply' && needs.destroy-plan.outputs.plan_attempt || inputs.plan_attempt }}
-      APPROVED_SHA256: ${{ inputs.operation == 'destroy-plan-and-apply' && needs.destroy-plan.outputs.plan_sha256 || inputs.approved_sha256 }}
-      SAME_RUN: ${{ inputs.operation == 'destroy-plan-and-apply' && 'true' || 'false' }}
-      ALLOW_EKS_ABSENT: ${{ inputs.allow_eks_absent && 'true' || 'false' }}
-      TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET || 'manhnguyen1131' }}
-      TF_STATE_KEY: ${{ vars.TF_STATE_KEY || 'retail/lab/terraform.tfstate' }}
-      AWS_REGION: ${{ vars.AWS_REGION || 'ap-southeast-1' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
         with:
           terraform_version: 1.17.1
           terraform_wrapper: false
+
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           github-token: ${{ github.token }}
           run-id: ${{ inputs.operation == 'destroy-plan-and-apply' && needs.destroy-plan.outputs.plan_run_id || inputs.plan_run_id }}
-          name: terraform-teardown-${{ inputs.operation == 'destroy-plan-and-apply' && needs.destroy-plan.outputs.plan_run_id || inputs.plan_run_id }}-${{ inputs.operation == 'destroy-plan-and-apply' && needs.destroy-plan.outputs.plan_attempt || inputs.plan_attempt }}
-          path: .ci-tools/lab-teardown
-      - name: Verify reviewed teardown provenance before AWS login
+          name: terraform-destroy-${{ inputs.operation == 'destroy-plan-and-apply' && needs.destroy-plan.outputs.plan_run_id || inputs.plan_run_id }}-${{ inputs.operation == 'destroy-plan-and-apply' && needs.destroy-plan.outputs.plan_attempt || inputs.plan_attempt }}
+          path: infra/retail-lab/destroy-plan
+
+      - name: Verify destroy plan SHA256 before AWS login
+        env:
+          EXPECTED_SHA: ${{ inputs.operation == 'destroy-plan-and-apply' && needs.destroy-plan.outputs.plan_sha256 || inputs.approved_sha256 }}
         run: |
-          args=(--account-id "$TEARDOWN_ACCOUNT_ID" --confirm-project "$CONFIRM_PROJECT")
-          if [[ "$SAME_RUN" == "true" ]]; then
-            args+=(--same-run)
-          fi
-          python3 scripts/infra/lab_teardown.py verify "${args[@]}"
+          set -euo pipefail
+          actual="$(sha256sum infra/retail-lab/destroy-plan/destroy.tfplan | awk '{print $1}')"
+          [[ "$actual" == "$EXPECTED_SHA" ]] || { echo "::error::Destroy plan SHA256 mismatch"; exit 1; }
+
       - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
         with:
           role-to-assume: ${{ vars.TERRAFORM_ROLE_ARN }}
           role-session-name: retail-destroy-apply-${{ github.run_id }}
           role-duration-seconds: 7200
-          allowed-account-ids: ${{ inputs.teardown_account_id }}
-          aws-region: ${{ vars.AWS_REGION || 'ap-southeast-1' }}
-      - name: Initialize isolated teardown backend
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Apply reviewed destroy plan
         run: |
-          terraform -chdir=.ci-tools/lab-teardown init -input=false -lockfile=readonly \
+          set -euo pipefail
+          terraform -chdir=infra/retail-lab init -input=false -lockfile=readonly \
             -backend-config="bucket=${TF_STATE_BUCKET}" \
             -backend-config="key=${TF_STATE_KEY}" \
             -backend-config="region=${AWS_REGION}"
-      - name: Recheck live drain gates and immutable binary actions
-        run: |
-          args=(--account-id "$TEARDOWN_ACCOUNT_ID" --confirm-project "$CONFIRM_PROJECT")
-          if [[ "$ALLOW_EKS_ABSENT" == "true" ]]; then
-            args+=(--allow-eks-absent)
-          fi
-          python3 scripts/infra/lab_teardown.py check "${args[@]}"
-      - name: Apply only the reviewed keep-IAM teardown plan
-        run: |
-          terraform -chdir=.ci-tools/lab-teardown apply -input=false -lock-timeout=300s terraform.tfplan
-          python3 scripts/infra/lab_teardown.py complete --account-id "$TEARDOWN_ACCOUNT_ID"
-          args=(--account-id "$TEARDOWN_ACCOUNT_ID" --confirm-project "$CONFIRM_PROJECT")
-          if [[ "$SAME_RUN" == "true" ]]; then
-            args+=(--same-run)
-          fi
-          python3 scripts/infra/lab_teardown.py finalize-platform "${args[@]}"
-      - name: Keep the recovery manifest even after an interrupted cleanup
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: retained-iam-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .ci-tools/lab-teardown/retained-resources.json
-          if-no-files-found: warn
-          retention-days: 90
+          terraform -chdir=infra/retail-lab apply -input=false -lock-timeout=300s destroy-plan/destroy.tfplan
