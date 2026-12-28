@@ -48,11 +48,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 
-      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e
         with:
           terraform_version: 1.17.1
           terraform_wrapper: false
@@ -83,7 +83,7 @@ jobs:
 
       - name: Retain Terraform test report
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: terraform-checks-${{ github.run_id }}-${{ github.run_attempt }}
           path: .ci-tools/reports/terraform/
@@ -106,16 +106,16 @@ jobs:
       plan_run_id: ${{ steps.record.outputs.plan_run_id }}
       plan_attempt: ${{ steps.record.outputs.plan_attempt }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 
-      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e
         with:
           terraform_version: 1.17.1
           terraform_wrapper: false
 
-      - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
         id: aws
         with:
           role-to-assume: ${{ vars.TERRAFORM_ROLE_ARN }}
@@ -153,7 +153,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "Saved plan SHA256: \`${sha}\`" >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: terraform-plan-${{ github.run_id }}-${{ github.run_attempt }}
           path: infra/retail-lab/reviewed-plan/
@@ -177,16 +177,16 @@ jobs:
       actions: read
       id-token: write
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 
-      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e
         with:
           terraform_version: 1.17.1
           terraform_wrapper: false
 
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           github-token: ${{ github.token }}
           run-id: ${{ inputs.operation == 'plan-and-apply' && needs.plan.outputs.plan_run_id || inputs.plan_run_id }}
@@ -201,7 +201,7 @@ jobs:
           actual="$(sha256sum infra/retail-lab/reviewed-plan/terraform.tfplan | awk '{print $1}')"
           [[ "$actual" == "$EXPECTED_SHA" ]] || { echo "::error::Plan SHA256 mismatch"; exit 1; }
 
-      - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
         with:
           role-to-assume: ${{ vars.TERRAFORM_ROLE_ARN }}
           role-session-name: retail-apply-${{ github.run_id }}
@@ -240,7 +240,7 @@ jobs:
               production_workers_enabled: $out[0].production_workers_enabled
             }' > infra/retail-lab/deployment-context/metadata.json
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: deployment-context-${{ github.run_id }}-${{ github.run_attempt }}
           path: infra/retail-lab/deployment-context/
@@ -263,7 +263,7 @@ jobs:
       plan_run_id: ${{ steps.record.outputs.plan_run_id }}
       plan_attempt: ${{ steps.record.outputs.plan_attempt }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 
@@ -271,12 +271,12 @@ jobs:
         run: |
           [[ "${{ inputs.confirm_project }}" == "retail-lab" ]] || { echo "::error::Type confirm_project=retail-lab"; exit 1; }
 
-      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e
         with:
           terraform_version: 1.17.1
           terraform_wrapper: false
 
-      - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
         with:
           role-to-assume: ${{ vars.TERRAFORM_ROLE_ARN }}
           role-session-name: retail-destroy-plan-${{ github.run_id }}
@@ -309,7 +309,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "Destroy plan SHA256: \`${sha}\`" >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: terraform-destroy-${{ github.run_id }}-${{ github.run_attempt }}
           path: infra/retail-lab/destroy-plan/
@@ -333,16 +333,16 @@ jobs:
       actions: read
       id-token: write
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 
-      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e
         with:
           terraform_version: 1.17.1
           terraform_wrapper: false
 
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           github-token: ${{ github.token }}
           run-id: ${{ inputs.operation == 'destroy-plan-and-apply' && needs.destroy-plan.outputs.plan_run_id || inputs.plan_run_id }}
@@ -357,7 +357,7 @@ jobs:
           actual="$(sha256sum infra/retail-lab/destroy-plan/destroy.tfplan | awk '{print $1}')"
           [[ "$actual" == "$EXPECTED_SHA" ]] || { echo "::error::Destroy plan SHA256 mismatch"; exit 1; }
 
-      - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
         with:
           role-to-assume: ${{ vars.TERRAFORM_ROLE_ARN }}
           role-session-name: retail-destroy-apply-${{ github.run_id }}
